@@ -75,11 +75,11 @@ Digitone mk1 core and its sequencer-events mod.
 passed and opened [pull request #85](https://github.com/elekloader/shop/pull/85); once a maintainer merges it,
 Drum Mode can be ticked on the Shop page. Later releases go in by themselves (daily check).
 
-**Modwerk:** not listed yet. Modwerk keeps its own catalogue; its Digitone support is a preview on core-dn1 2.2,
-and its rules refuse a module that `requires` another (Drum Mode needs core 5.3+ and seq-events, for playback,
-LEDs, pattern copy and the step events). A port to core 2.2 would mean leaving those out. Asked the maintainers on
-2026-11-25 whether the Digitone base moves to core 5.x with the sequencer events; if so, the module folder
-(manifest, screenshots, hardware report) follows.
+**Modwerk:** not listed yet. Modwerk keeps its own catalogue and is building its own Digitone mk1 base
+(draft [repeat98/modwerk#2381](https://github.com/repeat98/modwerk/pull/2381), 2026-11-30): it runs in the
+emulator, but the sequencer events, lanes and pattern-op Drum Mode needs come next, from our list in
+[repeat98/modwerk#2170](https://github.com/repeat98/modwerk/issues/2170). The port is prepared in
+[`modwerk/`](modwerk/README.md): what carries over, what's missing, the plan.
 
 **Possible additions after v1** (ideas from 2026-11-19, once the current features work on the
 unit)
@@ -266,6 +266,7 @@ Each test set takes a few minutes; screenshots land in its work folder. All 13 s
 | `docs/design.md` | Design, build plan and findings |
 | `docs/debugging.md` | The log of debugging on the unit |
 | `docs/ui/` | The screen UI explained, with screenshots |
+| `modwerk/` | The Modwerk port in preparation: what its base offers against what Drum Mode uses, the plan, the base's emulator test |
 | `docs/banner/` | The README banner (water.py) and the manual banner (manual.py), with the scripts that draw them |
 
 Until 2026-11-23 all of this lived in a `drum-mode/` folder inside the repo, with a short README

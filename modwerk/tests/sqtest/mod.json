@@ -1,0 +1,7 @@
+{
+  "id": "sqtest", "version": "0.1", "license": "GPL-2.0-or-later", "title": "seq events test",
+  "category": "test", "author": "morriess", "description": "Transposes MIDI track 1 an octave up through ev_fire_notes.",
+  "device": "digitone-mk1", "os": "1.44", "sources": ["sqtest.c"], "cflags": ["-Os"],
+  "subscribe": [{"event": "ev_fire_notes", "fn": "st_fire_notes", "order": 50}],
+  "requires": ["core"]
+}

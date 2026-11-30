@@ -43,6 +43,16 @@ Two rules of Modwerk shape the port:
   into a module. (Modules that patch their own sites exist, e.g. KitBank, but the review prefers
   hooks.)
 
+## Progress: writing the missing hooks
+
+Rather than wait, we're writing the hooks Drum Mode needs as patches for Modwerk's base, to offer to its
+maintainers: see [`base-hooks/`](base-hooks/README.md).
+
+- **01, the sequencer events (2026-11-30): done.** elekloader's seq-events carried into the base; it builds
+  (105 sites) and works in the emulator on OS 1.44 (a test module transposes MIDI track 1 through
+  `ev_fire_notes`: C4 plays as C5).
+- **02 pattern save/reload, 03 UI start and render clock, 04 lane parameters:** next.
+
 ## The plan
 
 1. **Now:** follow the base's next steps; answer questions on the hooks (names, when they fire,

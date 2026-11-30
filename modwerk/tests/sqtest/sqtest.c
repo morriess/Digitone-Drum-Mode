@@ -14,3 +14,15 @@ void st_fire_notes(int32_t track, int32_t step, int8_t *notes)
         st_notes++;
     }
 }
+
+/* 02 and 03: the pattern op, the UI start and the render clock, counted. */
+volatile int32_t st_boot_ui, st_blocks, st_ops, st_last_op = -1, st_last_index = -1, st_last_what = -1;
+void st_boot(void) { st_boot_ui++; }
+void st_render(int16_t *words) { (void)words; st_blocks++; }
+void st_pattern_op(int32_t op, int32_t index, int32_t what)
+{
+    st_ops++;
+    st_last_op = op;
+    st_last_index = index;
+    st_last_what = what;
+}

@@ -1,15 +1,16 @@
-# Drum Mode for Modwerk (port in preparation)
+# Drum Mode for Modwerk (port working in the emulator)
 
 This folder is for the **Modwerk** version of Drum Mode: a module that links against Modwerk's own
 Digitone mk1 base instead of elekloader's core-dn1 5.4 + seq-events. The elekloader version in the
 rest of this repository stays the main one (it's in the elekloader Shop).
 
-**Status (2026-11-30): not portable yet, waiting for the base's sequencer hooks.** Modwerk's base
-for the Digitone mk1 is a draft ([repeat98/modwerk#2381](https://github.com/repeat98/modwerk/pull/2381),
-base 3.0 = interface 2.2, OS 1.43 and 1.44). It runs in the emulator on OS 1.44, alone and with
-KitBank (see [Emulator test of the base](#emulator-test-of-the-base)), but it doesn't have the
-sequencer events, lanes and exports Drum Mode is built on. The maintainer has said these come next,
-from the list we posted in [repeat98/modwerk#2170](https://github.com/repeat98/modwerk/issues/2170).
+**Status (2026-11-30): Drum Mode runs on Modwerk's base in the emulator, with our patches to the base.**
+Modwerk's base for the Digitone mk1 is a draft ([repeat98/modwerk#2381](https://github.com/repeat98/modwerk/pull/2381),
+base 3.0 = interface 2.2, OS 1.43 and 1.44). It lacks the sequencer events, lanes and exports Drum Mode is
+built on, so we wrote them as patches for the base ([`base-hooks/`](base-hooks/README.md)). With those, Drum
+Mode 0.11.0 builds from the same source as a Modwerk module ([`module/`](module/)) and passes the whole
+emulator suite (238 of 238 checks). Not tested on the unit yet, and the patches still need Modwerk's
+maintainers to accept them.
 
 ## What the base offers, against what Drum Mode uses
 
@@ -23,18 +24,16 @@ Interface 2.2 (base 3.0) has 12 events, 5 tables and 4 exports. Drum Mode 0.11 u
 | `core_pages`, `core_page_shown` | the DRUM page (page 27) | core-dn1 | ✅ |
 | `core_menu` | the Mod Menu entry DRUM MODE | core-dn1 | ✅ |
 | `core_projdata` | the kits and their pins ("DRMK", up to 168 bytes) | core-dn1 | ✅ |
-| `ev_gen_trig`, `ev_fire_notes`, `ev_fire_vel` | playing each drum with its own note and velocity, lane mutes, ratchets | seq-events | ❌ next |
-| `sq_clock`, `sq_track_info`, `sq_rearm` | running light, playback in the corner strip, track length, rearm after edits | seq-events | ❌ next |
-| lane parameters (`core_lane_set`, `core_lane_track`, `core_lane_lock`), ids 190 and 191 | per-pattern settings (on/off, mutes, kit number), the ROLL counts per step | core-dn1 5.1 | ❌ (only ids 182–184, no lanes) |
-| `ev_pattern_op` | FUNC + YES / NO: settings follow the pattern, kit pins | core-dn1 | ❌ |
-| `ev_boot_ui` | setup as the UI starts | core-dn1 | ❌ (could move to the first `ev_tick`) |
-| `ev_render_params` | the clock for notes between steps (ratchets, note repeat) | core-dn1 3.3+ | ❌ (`ev_render_in` / `ev_render_out` may serve: to try) |
-| Stock routines called directly | `TRIG_SET`, `STEP_NOTE` (recording), `MIDI_NOTE_ON` / `OFF` (pads), the OS task and semaphore (`src/rtos.s`) | addresses in Drum Mode | needs to be allowed by Modwerk's review, or exported by the base |
+| `ev_gen_trig`, `ev_fire_notes`, `ev_fire_vel` | playing each drum with its own note and velocity, lane mutes, ratchets | seq-events | ✅ with patch 01 |
+| `sq_clock`, `sq_track_info`, `sq_rearm` | running light, playback in the corner strip, track length, rearm after edits | seq-events | ✅ with patch 01 |
+| lane parameters (`core_lane_set`, `core_lane_track`, `core_lane_lock`), ids 190 and 191 | per-pattern settings (on/off, mutes, kit number), the ROLL counts per step | core-dn1 5.1 | ✅ with patch 04 |
+| `ev_pattern_op` | FUNC + YES / NO: settings follow the pattern, kit pins | core-dn1 | ✅ with patch 02-03 |
+| `ev_boot_ui` | setup as the UI starts | core-dn1 | ✅ with patch 02-03 |
+| `ev_render_params` | the clock for notes between steps (ratchets, note repeat) | core-dn1 3.3+ | ✅ with patch 02-03 |
+| Stock routines called directly | `TRIG_SET`, `STEP_NOTE` (recording), `MIDI_NOTE_ON` / `OFF` (pads), the OS task and semaphore (`src/rtos.s`) | addresses in Drum Mode | works; still needs to be allowed by Modwerk's review, or exported by the base |
 
-So the UI parts carry over (about a third of the code), but playback, recording, per-pattern
-settings and ratchets need the missing rows. Without them, a "lite" Drum Mode could only offer pads
-and a DRUM page: the stock would play the recorded steps as chords at one velocity, without lane
-mutes, running light or ratchets. That isn't worth publishing, so the plan is to wait for the hooks.
+Without the patched rows, only the UI parts would carry over (about a third of the code): no playback,
+recording, per-pattern settings or ratchets. That is why the patches came first.
 
 Two rules of Modwerk shape the port:
 - **No `requires`:** a module can't depend on another (seq-events can't come along). The sequencer
@@ -51,20 +50,27 @@ maintainers: see [`base-hooks/`](base-hooks/README.md).
 - **01, the sequencer events (2026-11-30): done.** elekloader's seq-events carried into the base; it builds
   (105 sites) and works in the emulator on OS 1.44 (a test module transposes MIDI track 1 through
   `ev_fire_notes`: C4 plays as C5).
-- **02 pattern save/reload, 03 UI start and render clock, 04 lane parameters:** next.
+- **02-03, pattern save/reload, UI start and render clock: done**, tested with the same test module.
+- **04, lane parameters: done**, tested through Drum Mode.
+- **05, a fix found on the way:** the base read elekloader's "variable size" flag on project data as a length
+  and hung at boot; it now masks it.
+- **Drum Mode on the patched base: done.** `module/` builds it from `../src/` with a few stock addresses as
+  defsyms and a 3-line `compat.s`. All 15 emulator test sets pass (238 checks).
+
+To build it: apply the patches to the PR branch, build the base, then
+`modwerk/module/build.sh <stock OS 1.44 .syx> <base .elemod> <out .syx>`. The result is for your own unit only.
 
 ## The plan
 
-1. **Now:** follow the base's next steps; answer questions on the hooks (names, when they fire,
-   OS 1.44 first); test drafts in digiemu and on the unit.
-2. **When the base has the sequencer events, lanes and pattern-op:** build Drum Mode from the same
-   source (`../src/drummode.c`) with a small layer for the names that differ (`modwerk/compat.h`),
-   so both versions stay one code base. A Modwerk `build.json` replaces `mod.json`; the parameter
-   ids move to the base's range.
+1. **Done:** the hooks as patches, and Drum Mode built from the same source (`../src/drummode.c`) with
+   `module/` (defsyms for the stock addresses, `compat.s` for `fw_view`), so both versions stay one code base.
+2. **Now:** offer the patches to Modwerk's maintainers in [#2170](https://github.com/repeat98/modwerk/issues/2170);
+   adjust to their names and review rules (a Modwerk `build.json` instead of `mod.json`, parameter ids, the
+   stock routines Drum Mode calls). Test on the unit.
 3. **Module folder for Modwerk's review:** manifest, README, TESTING (emulator results, a hardware
    report from the unit), LICENSE, screenshots of the DRUM page, ROLL/RPT and the LEDs, a thumbnail
    (the Shop's `docs/banner/thumb.py` one fits), measured memory.
-4. **Pull request** on repeat98/modwerk.
+4. **Pull request** on repeat98/modwerk, once the base has the hooks.
 
 ## Emulator test of the base
 

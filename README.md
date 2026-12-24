@@ -21,6 +21,10 @@ Digitone mk1 core and its sequencer-events mod.
 [design notes](docs/design.md) (how it works inside, findings) and the
 [debugging log](docs/debugging.md).
 
+**Ideas or improvements?** I'm happy to talk about them with others: just
+[open an issue](https://github.com/morriess/Digitone-Drum-Mode/issues) and tell me what you'd like
+to see, what you're using Drum Mode for, or what could work better.
+
 ## What it does (0.11.0)
 
 - **Drum Mode per MIDI track and per pattern:** hold the track key → Mod Menu → DRUM MODE.

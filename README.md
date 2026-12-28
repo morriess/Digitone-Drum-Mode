@@ -38,8 +38,9 @@ to see, what you're using Drum Mode for, or what could work better.
 - **Ratchets (0.11):** a drum on a step plays 2, 3 or 4 times within it (hi-hat rolls, snare
   fills), set per drum per step with knob E (ROLL) of the TRIG page on held steps in GRID
   RECORDING.
-- **Note repeat (0.11):** knob G (RPT) of the TRIG page sets 1/16, 1/32 or 1/64; a held pad then
-  repeats in time while playing, and LIVE RECORDING writes what you hear (with its rolls).
+- **Note repeat (0.11):** knob G (RPT) of the TRIG page sets 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T or
+  1/32 (0.11.2; was 16, 32, 64); a held pad then repeats in time while playing, on the beat's grid, and
+  LIVE RECORDING writes it on the nearest steps (1/32 with roll 2; triplets rounded to the steps).
 - **A DRUM page** behind the MIDI track's LFO key for all lanes' notes, and LFO again for their
   velocities (one mod page since 0.10.4).
 - **On screen and LEDs:** a lane strip that follows playback, the selected lane's pad lit, and
@@ -230,7 +231,7 @@ on Debian/Ubuntu: `apt install gcc-m68k-linux-gnu`).
 This fetches [elekloader](https://github.com/irpina/elekloader) at a fixed commit
 (core-dn1 5.4, seq-events-dn1 0.1), builds them and the mod in `src/`, checks they
 combine, and writes `out/Digitone_OS1.44_DrumMode.syx`, shown as OS version
-**D111** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1).
+**D111** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2).
 
 ## Testing in the emulator
 

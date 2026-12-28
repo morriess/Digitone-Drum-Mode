@@ -696,7 +696,14 @@ static uint8_t *track_data(void *obj)
 
 /* The step a hit at the timeline's now belongs to: the nearest step to the one playing. The last fired step S
  * plays LEAD_STEPS steps after its fire, so the playing position is S - LEAD_STEPS + (now - fire) / length. */
+static int32_t hit_step_at(int32_t track, uint32_t when);
 static int32_t hit_step(int32_t track)
+{
+    return hit_step_at(track, fw_timeline);
+}
+
+/* The step a hit at timeline time `when` belongs to (0.11.2: a note repeat's hit ahead of now). */
+static int32_t hit_step_at(int32_t track, uint32_t when)
 {
     struct dm_fire *f = &dm_fire[track - DM_FIRST];
     struct sq_track info;
@@ -711,7 +718,7 @@ static int32_t hit_step(int32_t track)
         if (dd > TIMELINE_16TH / 8 && dd < TIMELINE_16TH * 16)
             d = dd;                     /* the track's speed scale, and swing, as it plays */
     }
-    x = (int32_t)(fw_timeline - t) - (int32_t)(LEAD_STEPS * d) + (int32_t)(d / 2);
+    x = (int32_t)(when - t) - (int32_t)(LEAD_STEPS * d) + (int32_t)(d / 2);
     k = x >= 0 ? x / (int32_t)d : -((-x + (int32_t)d - 1) / (int32_t)d);
     s += k;
     s %= len;
@@ -1025,16 +1032,26 @@ void dm_fire_vel(int32_t track, int32_t step, int32_t *vel)
         *vel = dm_step_vel[track - DM_FIRST];
 }
 
-/* 0.11: note repeat. Knob G of the TRIG page on a Drum Mode track sets the track's rate (dm_rpt: 0 off, 1 = 1/16,
- * 2 = 1/32, 3 = 1/64; kept until power-off). While the sequencer plays, a held pad plays again on each 16th, 32nd or
- * 64th of the steps' grid (the first after half a beat of the rate has passed since the press), sent by the note
- * task. In LIVE RECORDING each step the hold passes is recorded: the pad's note, and at 1/32 or 1/64 its roll (2 or
- * 4), so the playback plays what was heard. */
+/* 0.11: note repeat. Knob G of the TRIG page on a Drum Mode track sets the track's rate (dm_rpt, an index into
+ * dm_rpt_rates; kept until power-off). 0.11.2: 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T and 1/32 (was 1/16, 1/32, 1/64),
+ * in the track's steps (a 16th at 1X), on a grid that starts on a step that is a multiple of the rate's period (a
+ * beat for 1/4 and 1/8T, two beats for 1/4T: so 1/4 falls on steps 1, 5, 9, 13). While the sequencer plays, a held
+ * pad plays again on each of the grid's points (the first after half a rate has passed since the press), sent by
+ * the note task. In LIVE RECORDING each repeat is recorded on its nearest step (triplets are rounded to the steps:
+ * micro timing is the step's, shared by all its drums); at 1/32 with a roll of 2, so the playback plays what was
+ * heard. */
+struct rpt_rate { const char *name; uint8_t num, den, period, roll; };
+static const struct rpt_rate dm_rpt_rates[] = {    /* a repeat every num/den steps */
+    { "-", 0, 1, 1, 0 }, { "4", 4, 1, 4, 0 }, { "4T", 8, 3, 8, 0 }, { "8", 2, 1, 2, 0 }, { "8T", 4, 3, 4, 0 },
+    { "16", 1, 1, 1, 0 }, { "16T", 2, 3, 2, 0 }, { "32", 1, 2, 1, 2 },
+};
+#define RPT_RATES ((int32_t)(sizeof dm_rpt_rates / sizeof dm_rpt_rates[0]))
 static uint8_t dm_rpt[DM_TRACKS];
 static uint32_t dm_rpt_next[KEY_STEPS];          /* the next repeat's timeline time, per held pad */
+static int32_t dm_rpt_k[KEY_STEPS];              /* its index on the grid, from dm_rpt_origin */
+static uint32_t dm_rpt_origin[KEY_STEPS];        /* the grid's first point */
 static int8_t dm_rpt_step[KEY_STEPS];            /* the step recorded last for it, -1 none */
 static uint32_t dm_rpt_keys;                     /* bit k: pad k repeats */
-static const char *const dm_rpt_names[4] = { "-", "16", "32", "64" };
 volatile int32_t dm_rpt_hits;           /* repeats queued, for the tests */
 
 /* The track's step length now (its speed and swing as measured), else a 16th; and the grid's origin, the last fire. */
@@ -1045,26 +1062,44 @@ static uint32_t step_len(int32_t track)
     return f->step >= 0 && f->prev_step >= 0 && dd > TIMELINE_16TH / 8 && dd < TIMELINE_16TH * 16 ? dd : TIMELINE_16TH;
 }
 
+/* Grid point k of a pad's repeat: origin + k num/den steps, without the rounding piling up. */
+static uint32_t rpt_point(int32_t key, uint32_t d, const struct rpt_rate *r)
+{
+    int32_t k = dm_rpt_k[key], q = k >= 0 ? k / r->den : -((-k + r->den - 1) / r->den), m = k - q * r->den;
+    uint32_t span = d * r->num;         /* den grid points: at most 16 steps of 8, well within 32 bits */
+    return dm_rpt_origin[key] + (uint32_t)q * span + (uint32_t)m * span / r->den;
+}
+
 static void rpt_start(int32_t key, int32_t track)
 {
     int32_t t = track - DM_FIRST;
-    uint32_t rate, now = fw_timeline, origin = dm_fire[t].time, k;
-    if (!dm_rpt[t] || fw_transport != 1 || dm_fire[t].step < 0)
+    const struct rpt_rate *r = &dm_rpt_rates[dm_rpt[t]];
+    struct dm_fire *f = &dm_fire[t];
+    uint32_t now = fw_timeline, d, rate;
+    int32_t x, k;
+    if (!dm_rpt[t] || fw_transport != 1 || f->step < 0)
         return;
-    rate = step_len(track) >> (dm_rpt[t] - 1);
-    k = (now - origin + rate / 2) / rate + 1;        /* the first grid point at least half a rate away */
-    dm_rpt_next[key] = origin + k * rate;
+    d = step_len(track);
+    rate = d * r->num / r->den;
+    /* The grid starts on the step before the fired one (S, at f->time) that is a multiple of the period: measured
+     * in digiemu (tests/test_roll.py), 1/4 then falls on steps 1, 5, 9, 13 with the stock's own trigs. */
+    dm_rpt_origin[key] = f->time - (uint32_t)(f->step % r->period) * d;
+    x = (int32_t)(now - dm_rpt_origin[key]) + (int32_t)(rate / 2);    /* the origin may still be ahead */
+    k = (x >= 0 ? x / (int32_t)rate : -((-x + (int32_t)rate - 1) / (int32_t)rate)) + 1;
+    dm_rpt_k[key] = k;                  /* the first grid point at least half a rate away */
+    dm_rpt_next[key] = rpt_point(key, d, r);
     dm_rpt_step[key] = -1;
     dm_rpt_keys |= 1u << key;
 }
 
-/* UI tick: queue each repeating pad's hits due within the next ~40 ms, and record in LIVE RECORDING. */
+/* UI tick: queue each repeating pad's hits due within the next ~40 ms, and record them in LIVE RECORDING. */
 static void rpt_tick(void)
 {
     for (int32_t k = 0; k < KEY_STEPS; k++) {
         struct dm_held *h = &dm_held[k];
+        const struct rpt_rate *r;
         int32_t t, step;
-        uint32_t rate;
+        uint32_t d, gate;
         if (!((dm_rpt_keys >> k) & 1))
             continue;
         if (h->track < 0 || fw_transport != 1 || !dm_rpt[h->track - DM_FIRST]) {
@@ -1072,18 +1107,24 @@ static void rpt_tick(void)
             continue;
         }
         t = h->track - DM_FIRST;
-        rate = step_len(h->track) >> (dm_rpt[t] - 1);
+        r = &dm_rpt_rates[dm_rpt[t]];
+        d = step_len(h->track);
+        gate = d * r->num / (2u * r->den);
+        if (gate > d)
+            gate = d;                   /* slow rates: a step's note, not half a beat */
         while ((int32_t)(dm_rpt_next[k] - fw_timeline) < (int32_t)(TIMELINE_16TH / 3)) {
+            uint32_t when = dm_rpt_next[k];
             if (h->channel >= 0)
-                rq_hit(RQ_SEQ, RQ_ALL, dm_rpt_next[k], rate / 2, h->channel, h->note, dm.velocity[t][h->lane]);
-            dm_rpt_next[k] += rate;
+                rq_hit(RQ_SEQ, RQ_ALL, when, gate, h->channel, h->note, dm.velocity[t][h->lane]);
+            if (live_recording() && (step = hit_step_at(h->track, when)) >= 0 && step != dm_rpt_step[k]) {
+                dm_rpt_step[k] = (int8_t)step;
+                record_note(h->track, step, h->note);
+                if (r->roll)
+                    roll_put(h->track, step, h->lane, r->roll);
+            }
+            dm_rpt_k[k]++;
+            dm_rpt_next[k] = rpt_point(k, d, r);
             dm_rpt_hits++;
-        }
-        if (live_recording() && (step = hit_step(h->track)) >= 0 && step != dm_rpt_step[k]) {
-            dm_rpt_step[k] = (int8_t)step;
-            record_note(h->track, step, h->note);
-            if (dm_rpt[t] > 1)
-                roll_put(h->track, step, h->lane, dm_rpt[t] == 2 ? 2 : 4);
         }
     }
 }
@@ -1102,10 +1143,10 @@ static void rpt_turn(int32_t track, int32_t counts)
         dm_rpt_acc += COUNTS;
         r--;
     }
-    r = r < 0 ? 0 : r > 3 ? 3 : r;
+    r = r < 0 ? 0 : r >= RPT_RATES ? RPT_RATES - 1 : r;
     if (r != dm_rpt[t]) {
         dm_rpt[t] = (uint8_t)r;
-        say(r ? "RPT 1/%d" : "RPT OFF", 8 << r);
+        say(r ? "RPT 1/%s" : "RPT OFF", (int32_t)dm_rpt_rates[r].name);
     }
     dm_dirty = 1;
 }
@@ -1989,11 +2030,17 @@ void dm_draw(void *bmp, void *ctrl)
         ((rect_fn)fw_framerect)(bmp, 26, 6, 42, 23, -1);              /* the box, as G's and H's (x 77-93, 103-119) */
         ((text_fn)fw_textf)(bmp, (const void *)fw_font5, n > 0 ? 30 : 32, 12, -1, n > 0 ? "x%d" : "-", (int)n);
         ((text_fn)fw_textf)(bmp, (const void *)fw_font5, 26, 0, -1, "ROLL");   /* the label under it, as LFO.T's */
-        {                               /* knob G's box: REPEAT, the rate (16, 32, 64) or a dash */
+        {                               /* knob G's box: REPEAT, the rate (4 ... 32, T: triplets) or a dash */
             int32_t r = dm_rpt[track - DM_FIRST];
             ((rect_fn)fw_fillrect)(bmp, 74, 0, 96, 24, 0);
             ((rect_fn)fw_framerect)(bmp, 77, 6, 93, 23, -1);
-            ((text_fn)fw_textf)(bmp, (const void *)fw_font5, r ? 81 : 83, 12, -1, dm_rpt_names[r]);
+            {
+                const char *n = dm_rpt_rates[r].name;
+                int32_t len = 0;
+                while (n[len])
+                    len++;
+                ((text_fn)fw_textf)(bmp, (const void *)fw_font5, 85 - 2 * len, 12, -1, n);
+            }
             ((text_fn)fw_textf)(bmp, (const void *)fw_font5, 78, 0, -1, "RPT");
         }
     }

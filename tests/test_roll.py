@@ -5,7 +5,7 @@
 
 In GRID RECORDING the closed hat goes on steps 1 and 9; step 1 held, knob E turned up gives it roll 4 (its LED white,
 the box x4). Playing, step 1 sends the hat four times, a quarter of a step apart, from the first bar on; step 9 once.
-Then knob G sets the repeat rate: a pad held while playing repeats on the grid and stops when let go; held in LIVE
+Then knob G sets the repeat rate (0.11.2: 4, 4T, 8, 8T, 16, 16T, 32): a pad held while playing repeats on the grid and stops when let go; held in LIVE
 RECORDING, its steps are recorded with their roll and play back the same.
 """
 import os
@@ -83,23 +83,42 @@ def main():
     check('bar 2, step 1: four again', even(bar2), str(bar2))
     check('step 9: one hit', len(step9) == 1, str(step9))
 
-    d.turn('G', 4, after_ms=30)                 # repeat on
-    d.wait(400)
+    grid = bar1[0] if bar1 else 0.0             # where step 1's note lands (the stock's offset from PLAY)
+
+    # 0.11.2: knob G's rates, one detent each: -, 4, 4T, 8, 8T, 16, 16T, 32.
+    RATES = ['-', '4', '4T', '8', '8T', '16', '16T', '32']
+    STEPS = {'4': 4, '4T': 8 / 3, '8': 2, '8T': 4 / 3, '16': 1, '16T': 2 / 3, '32': 0.5}
+    PERIOD = {'4': 4, '4T': 8, '8': 2, '8T': 4, '16': 1, '16T': 2, '32': 1}
+
+    def rate(name):
+        d.turn('G', -10, after_ms=30)
+        d.turn('G', RATES.index(name), after_ms=30)
+        d.wait(300)
+        return peek('dm_rpt_hits')
+
+    for name, hold in (('16', 1000), ('4', 2600), ('8', 1400), ('8T', 1400), ('16T', 1000), ('32', 1000)):
+        rate(name)
+        d.take_midi()
+        d.tap('PLAY', hold_ms=30, after_ms=500)
+        tl0 = tl()
+        d.press('1', after_ms=0)
+        held = hits(hold, 36, tl0)
+        d.release('1', after_ms=0)
+        after = hits(500, 36, tl0)
+        d.tap('STOP', after_ms=300)
+        d.tap('STOP', after_ms=300)
+        reps = held[1:]                         # the press's own note first, then the repeats
+        gaps = [round(b - a, 2) for a, b in zip(reps, reps[1:])]
+        want = STEPS[name]
+        # on the grid: from step 1's note, a whole number of the rate's steps, within the period's cycle
+        off = [round(((x - grid) % PERIOD[name]) / want, 2) for x in reps]
+        print('RPT %s: held' % name, held, 'gaps', gaps, 'grid phase', off)
+        check('RPT %s: repeats every %.2f steps' % (name, want),
+              len(reps) >= 2 and all(abs(g - want) < 0.15 for g in gaps), str(gaps))
+        check('RPT %s: on its grid' % name,
+              reps and all(abs(o - round(o)) * want < 0.12 for o in off), str(off))
+        check('RPT %s: stops when let go' % name, not after, str(after))
     d.screen_png(os.path.join(work, 'trig-rpt.png'))
-    rate = peek('dm_rpt_hits')
-    d.take_midi()
-    d.tap('PLAY', hold_ms=30, after_ms=500)
-    tl0 = tl()
-    d.press('1', after_ms=0)
-    held = hits(1000, 36, tl0)
-    d.release('1', after_ms=0)
-    after = hits(500, 36, tl0)
-    d.tap('STOP', after_ms=300)
-    d.tap('STOP', after_ms=300)
-    gaps = [round(b - a, 2) for a, b in zip(held[1:], held[2:])]
-    print('kick held:', held, 'gaps', gaps)
-    check('a held pad repeats, evenly', len(held) >= 4 and gaps and max(gaps) - min(gaps) < 0.12, str(gaps))
-    check('and stops when let go', not after, str(after))
 
     rec0 = peek('dm_rec_count')
     d.press('RECORD')

@@ -120,6 +120,35 @@ def main():
         check('RPT %s: stops when let go' % name, not after, str(after))
     d.screen_png(os.path.join(work, 'trig-rpt.png'))
 
+    # 0.11.3: with swing the repeats stay straight and on the beat (0.11.2 measured the step from two swung fires).
+    d.tap('TEMPO', after_ms=500)
+    d.turn('E', 120, after_ms=10)               # swing up (80, the most)
+    d.tap('NO', after_ms=400)
+    sw = d.mem(0x4055a930, 1)[0] + 50
+    for name, hold in (('16', 1400), ('8T', 1400), ('4', 2600)):
+        rate(name)
+        d.take_midi()
+        d.tap('PLAY', hold_ms=30, after_ms=500)
+        tl0 = tl()
+        d.press('1', after_ms=0)
+        held = hits(hold, 36, tl0)
+        d.release('1', after_ms=0)
+        d.tap('STOP', after_ms=300)
+        d.tap('STOP', after_ms=300)
+        reps = held[1:]
+        gaps = [round(b - a, 2) for a, b in zip(reps, reps[1:])]
+        want = STEPS[name]
+        off = [round(((x - grid) % PERIOD[name]) / want, 2) for x in reps]
+        print('swing %d, RPT %s: held' % (sw, name), held, 'gaps', gaps, 'grid phase', off)
+        check('swing %d, RPT %s: even, every %.2f steps' % (sw, name, want),
+              len(reps) >= 2 and all(abs(g - want) < 0.15 for g in gaps), str(gaps))
+        check('swing %d, RPT %s: on the beat\'s grid' % (sw, name),
+              reps and all(abs(o - round(o)) * want < 0.15 for o in off), str(off))
+    d.tap('TEMPO', after_ms=500)
+    d.turn('E', -120, after_ms=10)
+    d.tap('NO', after_ms=400)
+    rate('32')                                  # recorded with roll 2
+
     rec0 = peek('dm_rec_count')
     d.press('RECORD')
     d.tap('PLAY', hold_ms=30, after_ms=30)

@@ -551,8 +551,8 @@ static void rearm(int32_t track)
 /* Each Drum Mode track's last fired steps, from seq-events' trig stage (interrupt level): the step and the timeline
  * at its fire, and the one before, for the step's length. */
 struct dm_fire {
-    volatile int32_t step, prev_step;
-    volatile uint32_t time, prev_time;
+    volatile int32_t step, prev_step, prev2_step;
+    volatile uint32_t time, prev_time, prev2_time;  /* 0.11.3: two back, for note repeat's swing-free grid */
 };
 static struct dm_fire dm_fire[DM_TRACKS];
 static volatile uint8_t dm_step_vel[DM_TRACKS];        /* the velocity the step being fired plays at, 0 stock's */
@@ -964,6 +964,8 @@ void dm_gen_trig(int32_t track, int32_t step, int32_t first, uint32_t *trig)
             }
         }
     }
+    f->prev2_step = f->prev_step;
+    f->prev2_time = f->prev_time;
     f->prev_step = f->step;
     f->prev_time = f->time;
     f->time = fw_timeline;
@@ -1050,6 +1052,7 @@ static uint8_t dm_rpt[DM_TRACKS];
 static uint32_t dm_rpt_next[KEY_STEPS];          /* the next repeat's timeline time, per held pad */
 static int32_t dm_rpt_k[KEY_STEPS];              /* its index on the grid, from dm_rpt_origin */
 static uint32_t dm_rpt_origin[KEY_STEPS];        /* the grid's first point */
+static uint32_t dm_rpt_d[KEY_STEPS];             /* the step length, fixed at the press (0.11.3) */
 static int8_t dm_rpt_step[KEY_STEPS];            /* the step recorded last for it, -1 none */
 static uint32_t dm_rpt_keys;                     /* bit k: pad k repeats */
 volatile int32_t dm_rpt_hits;           /* repeats queued, for the tests */
@@ -1070,21 +1073,50 @@ static uint32_t rpt_point(int32_t key, uint32_t d, const struct rpt_rate *r)
     return dm_rpt_origin[key] + (uint32_t)q * span + (uint32_t)m * span / r->den;
 }
 
+/* 0.11.3: the repeat grid, steady. 0.11.2 measured the step from the last two fires at every tick: with swing those
+ * alternate long and short, and the fires themselves come a little late or early, so each repeat moved by that times
+ * its distance from the grid's start (heard on the unit: repeats that swing or miss). Now the step is the average of
+ * the last two intervals (swing cancels over a pair) rounded to one of the track speeds' step lengths (the timeline
+ * runs TIMELINE_16TH a 16th at 1X, whatever the tempo), fixed at the press; and the grid starts from the fire that
+ * swing did not delay (the one that came early of the pair). */
+static uint32_t rpt_step_len(int32_t t)
+{
+    static const uint16_t num[7] = { 1, 2, 1, 4, 2, 4, 8 }, den[7] = { 2, 3, 1, 3, 1, 1, 1 };  /* 2X ... 1/8X */
+    struct dm_fire *f = &dm_fire[t];
+    uint32_t avg = TIMELINE_16TH, best = TIMELINE_16TH, err = 0xffffffffu;
+    if (f->prev2_step >= 0 && f->prev_step >= 0 && f->step >= 0 && f->time - f->prev2_time < TIMELINE_16TH * 32)
+        avg = (f->time - f->prev2_time) / 2;
+    for (int32_t i = 0; i < 7; i++) {
+        uint32_t c = TIMELINE_16TH / den[i] * num[i], e = avg > c ? avg - c : c - avg;
+        if (e * 1000 / c < err) {
+            err = e * 1000 / c;
+            best = c;
+        }
+    }
+    return best;
+}
+
 static void rpt_start(int32_t key, int32_t track)
 {
     int32_t t = track - DM_FIRST;
     const struct rpt_rate *r = &dm_rpt_rates[dm_rpt[t]];
     struct dm_fire *f = &dm_fire[t];
-    uint32_t now = fw_timeline, d, rate;
-    int32_t x, k;
-    if (!dm_rpt[t] || fw_transport != 1 || f->step < 0)
+    uint32_t now = fw_timeline, d, rate, at = f->time;
+    int32_t x, k, s = f->step;
+    if (!dm_rpt[t] || fw_transport != 1 || s < 0)
         return;
-    d = step_len(track);
+    d = rpt_step_len(t);
+    if (f->prev_step >= 0 && f->prev2_step >= 0 &&
+        (f->time - f->prev_time) > (f->prev_time - f->prev2_time) + d / 16) {
+        at = f->prev_time;              /* the last fire came late of its pair: swing; start from the one before */
+        s = f->prev_step;
+    }
+    dm_rpt_d[key] = d;
     rate = d * r->num / r->den;
-    /* The grid starts on the step before the fired one (S, at f->time) that is a multiple of the period: measured
-     * in digiemu (tests/test_roll.py), 1/4 then falls on steps 1, 5, 9, 13 with the stock's own trigs. */
-    dm_rpt_origin[key] = f->time - (uint32_t)(f->step % r->period) * d;
-    x = (int32_t)(now - dm_rpt_origin[key]) + (int32_t)(rate / 2);    /* the origin may still be ahead */
+    /* The grid starts on the step before that fire's (S) that is a multiple of the period: measured in digiemu
+     * (tests/test_roll.py), 1/4 then falls on steps 1, 5, 9, 13 with the stock's own trigs. */
+    dm_rpt_origin[key] = at - (uint32_t)(s % r->period) * d;
+    x = (int32_t)(now - dm_rpt_origin[key]) + (int32_t)(rate / 2);
     k = (x >= 0 ? x / (int32_t)rate : -((-x + (int32_t)rate - 1) / (int32_t)rate)) + 1;
     dm_rpt_k[key] = k;                  /* the first grid point at least half a rate away */
     dm_rpt_next[key] = rpt_point(key, d, r);
@@ -1108,7 +1140,7 @@ static void rpt_tick(void)
         }
         t = h->track - DM_FIRST;
         r = &dm_rpt_rates[dm_rpt[t]];
-        d = step_len(h->track);
+        d = dm_rpt_d[k];
         gate = d * r->num / (2u * r->den);
         if (gate > d)
             gate = d;                   /* slow rates: a step's note, not half a beat */
@@ -1268,7 +1300,7 @@ void dm_boot(void)
     for (int32_t k = 0; k < KEY_STEPS; k++)
         dm_held[k].track = -1;
     for (int32_t t = 0; t < DM_TRACKS; t++) {
-        dm_fire[t].step = dm_fire[t].prev_step = -1;
+        dm_fire[t].step = dm_fire[t].prev_step = dm_fire[t].prev2_step = -1;
         dm_kit_of[t] = -1;
     }
     if (dm.version != SAVE_VERSION)

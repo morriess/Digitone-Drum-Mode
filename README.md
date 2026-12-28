@@ -129,20 +129,14 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
   [docs/design.md](docs/design.md) ("Open: a UI hang in the emulator").
 
 **To check on the unit**
-- **0.11.0: a pattern reload brings back its own kit.** Save a pattern with FUNC + YES, change a
-  drum's note, then FUNC + NO: the saved note is back (also from SETTINGS > PATTERN > RELOAD FROM
-  PROJ). At most 8 kits now (10 before); with 8 pattern saves pinned, the oldest pin goes and the
-  corner says `PINS FULL`. A project saved with 0.10.x should open with its kits (passes in the
-  emulator; 0.10's ninth and tenth kit, if used, are dropped).
-- **0.11.0: ratchets.** In GRID RECORDING select a drum (its pad), hold a step it plays and turn
-  knob E on the TRIG page: the box shows ROLL x2-x4 and the step's LED turns white. Playing, that
-  drum plays 2-4 times within the step, evenly; other drums on the step play once; a muted drum
-  doesn't roll. Removing the drum from the step takes its roll away (passes in the emulator).
-- **0.11.0: note repeat.** Knob G on the TRIG page (RPT: -, 16, 32, 64). While playing, a held pad
-  repeats in time and stops when you let go. Held in LIVE RECORDING, the steps you hold through
-  are recorded, at 32 or 64 with roll 2 or 4, and play back as heard (passes in the emulator).
-  Listen for how tight the extra hits are on the unit, and whether MIDI notes from Drum Mode's
-  own task and the stock's ever get in each other's way.
+- **0.11.3: note repeat on the beat.** On the unit (0.11.2) the repeats worked but swung or
+  missed: the step length was measured from the last two fires at every tick, so swing and fire
+  jitter moved each repeat. 0.11.3 fixes the step length at the press (two-step average, rounded
+  to a track speed) and starts the grid from the fire swing did not delay. The emulator never showed
+  the drift (its fires are steady, and swing 80 left 0.11.2's repeats even too), so this is a fix
+  for what the unit may do, not a reproduced bug. Check that 4, 8, 16 and the triplets sit on the
+  beat, with and without swing, and that "16T" fits in the RPT box.
+- **0.10.x projects open with their kits** (passes in the emulator; not yet on the unit).
 - **The 1.5-second rule (0.9.2):** *Unit (2026-11-24): seems to work; final confirmation later.*
   After a bank pick (BANK + trig 16) the emulator never sent that key's release, so a trig key
   Drum Mode left to the stock counts as released after 1.5 s without events. Check that the trig
@@ -150,6 +144,9 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
   whether a cleaner way exists (the firmware's own held-key state).
 
 **Unit test results**
+- **0.11.1/0.11.2 (2026-12-28):** settings survive a power cycle, saved and unsaved (the bug
+  found on 0.11.0); a pattern reload brings back its own kit (FUNC + NO and RELOAD FROM); ratchets
+  (RLL); note repeat works with the new rates, but its timing was off (fixed in 0.11.3, to check).
 - **0.10.6 (2026-11-24): all pass.**
   - The running light: keys 1–16, one per step, red for the whole step like the stock's
     playhead (0.10.5 was white and lit half a step, which looked flickery). Looks good next to
@@ -231,7 +228,7 @@ on Debian/Ubuntu: `apt install gcc-m68k-linux-gnu`).
 This fetches [elekloader](https://github.com/irpina/elekloader) at a fixed commit
 (core-dn1 5.4, seq-events-dn1 0.1), builds them and the mod in `src/`, checks they
 combine, and writes `out/Digitone_OS1.44_DrumMode.syx`, shown as OS version
-**D111** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2).
+**D111** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3).
 
 ## Testing in the emulator
 

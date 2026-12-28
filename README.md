@@ -41,6 +41,13 @@ to see, what you're using Drum Mode for, or what could work better.
 - **Note repeat (0.11):** knob G (RPT) of the TRIG page sets 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T or
   1/32 (0.11.2; was 16, 32, 64); a held pad then repeats in time while playing, on the beat's grid, and
   LIVE RECORDING writes it on the nearest steps (1/32 with roll 2; triplets rounded to the steps).
+- **VAR, velocity variation (0.12):** knob H (VAR) of the TRIG page sets the selected drum's random
+  range, 0-63: each hit plays up to that much softer than its velocity. Push knob H for beat-aware
+  (the box says BEAT): a quarter of the range on steps 1, 5, 9, 13, all of it between them. On the
+  Drum Velocity page, push a drum's knob to switch it between softer only (-n) and softer or louder
+  (+-n). Decided as each note goes out (steps, rolls and repeats; a pad played by hand plays as set),
+  kept in the kit. Since 0.12 each note of a step also plays at its own drum's velocity (before, a
+  step played at the loudest of its drums').
 - **A DRUM page** behind the MIDI track's LFO key for all lanes' notes, and LFO again for their
   velocities (one mod page since 0.10.4).
 - **On screen and LEDs:** a lane strip that follows playback, the selected lane's pad lit, and
@@ -228,7 +235,7 @@ on Debian/Ubuntu: `apt install gcc-m68k-linux-gnu`).
 This fetches [elekloader](https://github.com/irpina/elekloader) at a fixed commit
 (core-dn1 5.4, seq-events-dn1 0.1), builds them and the mod in `src/`, checks they
 combine, and writes `out/Digitone_OS1.44_DrumMode.syx`, shown as OS version
-**D111** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3).
+**D120** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3, D120 = 0.12.0).
 
 ## Testing in the emulator
 

@@ -148,10 +148,10 @@ def main():
             refused = (key, note)               # no new kit: the note stayed on one a kit holds
         kept.add(note)
         n, used, size = kits()
-        if used > 8 or size > 40 + 16 * 8:
+        if used > 8 or size > 40 + 24 * 8:   # 0.12: 24-byte kits (VAR)
             break
     n, used, size = kits()
-    check('never more than 8 kits, the block at most 168 bytes', used <= 8 and size <= 168,
+    check('never more than 8 kits, the block at most 232 bytes', used <= 8 and size <= 232,
           'kits %d, used %d, %d bytes' % (n, used, size))
     check('with all 8 in use a new note is refused (it stays as it was)', refused is not None and used == 8,
           'refused on trig %s' % (refused,))

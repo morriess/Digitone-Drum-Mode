@@ -139,6 +139,8 @@ typedef void (*led_set_fn)(void *mgr, int32_t led, int32_t layer, int32_t colour
 #define ENC_B           2
 #define ENC_E           5
 #define ENC_G           7
+#define ENC_H           8
+#define KEY_ENC_PUSH    46              /* 0.12: pushing knobs A-H: keys 46-53 */
 #define PAGE_MIDI_TRIG  19              /* the MIDI tracks' TRIG page: knob E's box is empty on the stock */
 #define COUNTS          4               /* encoder counts a detent */
 
@@ -169,8 +171,16 @@ struct dm_save {
     uint8_t selected[2];                /* the selected lane per track, a nibble each (A low, B high, ...); 0.6 kept 0 */
     uint8_t note[DM_TRACKS][DM_LANES];
     uint8_t velocity[DM_TRACKS][DM_LANES];
+    uint8_t var[DM_TRACKS][DM_LANES];   /* 0.12: VAR, the velocity's random range (VAR_ bits) */
 };
 static struct dm_save dm;
+/* 0.12: VAR. Each hit of a drum plays at its velocity less a random amount up to VAR (0-63); with VAR_BOTH up or
+ * down by up to VAR; with VAR_BEAT a quarter of that on the beats (steps 1, 5, 9, 13) and all of it between them.
+ * Decided as each note goes out (the pattern keeps the velocity as set), the sequencer's steps, rolls and repeats
+ * alike; a pad played by hand plays as set. Kept in the kit, with the drum's note and velocity. */
+#define VAR_AMOUNT      0x3f
+#define VAR_BOTH        0x40            /* up or down, else only softer (the Drum Velocity page: push the drum's knob) */
+#define VAR_BEAT        0x80            /* beat-aware (the TRIG page: push knob H) */
 
 /* 0.10: Drum Mode's settings per pattern and per track. dm is the playing pattern's working copy; what's kept:
  * - in each pattern, one core lane parameter (id 191, a value per track, saved with the pattern): the track's Drum
@@ -186,11 +196,12 @@ static struct dm_save dm;
 #define LV_MAX          0x3fff
 #define MAX_KITS        8               /* 0.11: 8 (10 before), to make room for the saved patterns' pins */
 #define DM_PATTERNS     128
-#define KITS_VERSION    2               /* 0.11: pins; 1 is read and moved to 2 at load */
+#define KITS_VERSION    3               /* 0.12: VAR in the kits; 0.11: pins (2); 1 and 2 are moved up at load */
 #define MAX_PINS        8
 struct dm_kit {
     uint8_t note[DM_LANES];
     uint8_t velocity[DM_LANES];
+    uint8_t var[DM_LANES];              /* 0.12 (kits version 3) */
 };
 struct dm_kitstore {
     uint32_t bytes;                     /* +0  what the block holds now (core's variable block) */
@@ -200,9 +211,10 @@ struct dm_kitstore {
     uint8_t refs[12];                   /* +8  uses of each kit (8 used): pattern tracks, and pins */
     uint8_t npins, pad[3];              /* +20 0.11 */
     uint16_t pins[MAX_PINS];            /* +24 a saved pattern track's kit: pattern << 2 | track, kit << 12 */
-    struct dm_kit kit[9];               /* +40 8 used; the ninth keeps the block as big as 0.10's (180 bytes), so a
-                                         * version 1 block loads whole before it is moved */
+    struct dm_kit kit[MAX_KITS];        /* +40 (0.12: 24 bytes a kit, 8 fill 232 bytes: a version 1 block, 180 bytes,
+                                         * and a version 2 one, up to 184, still load whole before they are moved) */
 };
+#define KIT_BYTES_V2    16
 #define KITS_HEAD       40
 #define KITS_HEAD_V1    20
 /* 0.11, the saved patterns' kits (pins): a pattern save (FUNC + YES, SAVE TO PROJ) keeps each track's lane value,
@@ -302,6 +314,7 @@ static int32_t dm_trig_held;            /* the TRIG page key is down */
 static void *dm_brain;                  /* the UI's Brain, from the key and knob events: for core_page_shown */
 static int32_t dm_page_acc[8];          /* counts towards the next detent on the DRUM pages, A-H */
 volatile int32_t dm_grid_edits;         /* steps toggled in GRID RECORDING, for the tests */
+volatile int32_t dm_var_sent;           /* 0.12: notes given their drum's velocity, for the tests */
 
 static int32_t selected_lane(int32_t t)
 {
@@ -331,6 +344,7 @@ static void defaults(void)
         for (int32_t l = 0; l < DM_LANES; l++) {
             dm.note[t][l] = dm_default_notes[l];
             dm.velocity[t][l] = 100;
+            dm.var[t][l] = 0;
         }
 }
 
@@ -346,7 +360,7 @@ static int32_t drum_track(int32_t track)
 static int32_t kit_same(const struct dm_kit *k, int32_t t)
 {
     for (int32_t l = 0; l < DM_LANES; l++)
-        if (k->note[l] != dm.note[t][l] || k->velocity[l] != dm.velocity[t][l])
+        if (k->note[l] != dm.note[t][l] || k->velocity[l] != dm.velocity[t][l] || k->var[l] != dm.var[t][l])
             return 0;
     return 1;
 }
@@ -356,6 +370,7 @@ static void kit_put(struct dm_kit *k, int32_t t)
     for (int32_t l = 0; l < DM_LANES; l++) {
         k->note[l] = dm.note[t][l];
         k->velocity[l] = dm.velocity[t][l];
+        k->var[l] = dm.var[t][l];
     }
 }
 
@@ -364,7 +379,34 @@ static void kit_get(const struct dm_kit *k, int32_t t)
     for (int32_t l = 0; l < DM_LANES; l++) {
         dm.note[t][l] = k->note[l] > 127 ? dm_default_notes[l] : k->note[l];
         dm.velocity[t][l] = k->velocity[l] < 1 || k->velocity[l] > 127 ? 100 : k->velocity[l];
+        dm.var[t][l] = k->var[l];
     }
+}
+
+/* 0.12: a hit's velocity with the drum's VAR. step: the step it plays on, -1 between steps (a roll's later hits). */
+static uint32_t dm_rand;
+static uint32_t rand_next(void)
+{
+    uint32_t x = dm_rand ? dm_rand : (fw_timeline | 1u);
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    dm_rand = x;
+    return x;
+}
+
+static int32_t vary(int32_t t, int32_t lane, int32_t vel, int32_t step)
+{
+    int32_t v = dm.var[t][lane], amt = v & VAR_AMOUNT;
+    if (!amt)
+        return vel;
+    if ((v & VAR_BEAT) && step >= 0 && !(step & 3))
+        amt /= 4;
+    if (v & VAR_BOTH)
+        vel += (int32_t)(rand_next() % (uint32_t)(2 * amt + 1)) - amt;
+    else
+        vel -= (int32_t)(rand_next() % (uint32_t)(amt + 1));
+    return vel < 1 ? 1 : vel > 127 ? 127 : vel;
 }
 
 /* The block's size follows the last kit in use (core saves only what it holds). */
@@ -559,6 +601,10 @@ static volatile uint8_t dm_step_vel[DM_TRACKS];        /* the velocity the step 
 /* The strip follows playback. A step is fired one step before it plays: its lanes wait in dm_seq_next until the next
  * fire, when the step plays and they move to dm_seq_hits, which the UI tick turns into blinks. Bit per lane. */
 static volatile uint8_t dm_seq_next[DM_TRACKS];
+/* 0.12: each lane's velocity for its note in the step fired last (with VAR) and in the step playing: dm_seq_midi
+ * gives each note its own drum's velocity (before 0.12 a step played at the loudest of its drums'). */
+static volatile uint8_t dm_vel_next[DM_TRACKS][DM_LANES], dm_vel_play[DM_TRACKS][DM_LANES];
+static volatile uint8_t dm_vel_next_lanes[DM_TRACKS], dm_vel_play_lanes[DM_TRACKS];
 static volatile uint8_t dm_seq_hits[DM_TRACKS];
 
 /* 0.11: notes between steps (ratchets, and the pads' note repeat). A note to send at a timeline time goes in dm_rq:
@@ -960,7 +1006,8 @@ void dm_gen_trig(int32_t track, int32_t step, int32_t first, uint32_t *trig)
                 int32_t n = ((rolls >> (2 * l)) & 3) + 1;
                 uint32_t part = len / (uint32_t)n;
                 for (int32_t i = 1; i < n; i++)
-                    rq_hit(0, RQ_SEQ, now + part * (uint32_t)i, part / 2, ch, dm_roll_note[t][l], dm_roll_velo[t][l]);
+                    rq_hit(0, RQ_SEQ, now + part * (uint32_t)i, part / 2, ch, dm_roll_note[t][l],
+                           vary(t, l, dm_roll_velo[t][l], -1));
             }
         }
     }
@@ -971,6 +1018,13 @@ void dm_gen_trig(int32_t track, int32_t step, int32_t first, uint32_t *trig)
     f->time = fw_timeline;
     f->step = step;
     dm_seq_hits[track - DM_FIRST] |= dm_seq_next[track - DM_FIRST];   /* the step fired before plays now */
+    {
+        int32_t t = track - DM_FIRST;
+        for (int32_t l = 0; l < DM_LANES; l++)
+            dm_vel_play[t][l] = dm_vel_next[t][l];
+        dm_vel_play_lanes[t] = dm_vel_next_lanes[t];
+        dm_vel_next_lanes[t] = 0;
+    }
     dm_seq_next[track - DM_FIRST] = 0;
 }
 
@@ -996,8 +1050,10 @@ void dm_fire_notes(int32_t track, int32_t step, int8_t notes[SQ_NOTES])
                     if ((mutes >> l) & 1) {
                         muted = 1;
                     } else {
-                        if (dm.velocity[t][l] > vel)
-                            vel = dm.velocity[t][l];
+                        int32_t v = vary(t, l, dm.velocity[t][l], step);
+                        dm_vel_next[t][l] = (uint8_t)v;
+                        if (v > vel)
+                            vel = v;
                         lanes |= (uint8_t)(1u << l);
                     }
                 }
@@ -1011,6 +1067,7 @@ void dm_fire_notes(int32_t track, int32_t step, int8_t notes[SQ_NOTES])
     }
     dm_step_vel[t] = (uint8_t)vel;
     dm_seq_next[t] = lanes;
+    dm_vel_next_lanes[t] = lanes;
     {                                   /* 0.11: the playing lanes' rolls, for when this step plays */
         uint16_t rolls = 0;
         if (lanes) {
@@ -1025,6 +1082,42 @@ void dm_fire_notes(int32_t track, int32_t step, int8_t notes[SQ_NOTES])
         }
         dm_roll_next[t] = rolls;
     }
+}
+
+/* 0.12: the MIDI engine's messages (ev_seq_midi), interrupt level, before they're queued: a Drum Mode track's note on
+ * gets its drum's own velocity (with VAR) for the step playing, changed in place, as Multitrack routes its lanes. */
+int32_t dm_seq_midi(const uint8_t *msg, int32_t len, int32_t buffer)
+{
+    uint8_t *m = (uint8_t *)msg;
+    int32_t st = 0;
+    (void)buffer;
+    /* A step's chord comes as one message with running status (status, note, vel, note, vel ...): each pair. */
+    for (int32_t i = 0; i < len; ) {
+        int32_t ch;
+        if (m[i] & 0x80) {
+            st = m[i++];
+            continue;
+        }
+        if ((st & 0xf0) != 0x90 || i + 1 >= len) {
+            i++;
+            continue;
+        }
+        ch = st & 0x0f;
+        if (m[i + 1])
+            for (int32_t t = 0; t < DM_TRACKS; t++) {
+                uint8_t lanes = dm_vel_play_lanes[t];
+                if (!lanes || !drum_track(DM_FIRST + t) || midi_channel(DM_FIRST + t) != ch)
+                    continue;
+                for (int32_t l = 0; l < DM_LANES; l++)
+                    if (((lanes >> l) & 1) && dm.note[t][l] == m[i] && dm_vel_play[t][l]) {
+                        m[i + 1] = dm_vel_play[t][l];
+                        dm_var_sent++;
+                        break;
+                    }
+            }
+        i += 2;
+    }
+    return 0;
 }
 
 void dm_fire_vel(int32_t track, int32_t step, int32_t *vel)
@@ -1147,7 +1240,8 @@ static void rpt_tick(void)
         while ((int32_t)(dm_rpt_next[k] - fw_timeline) < (int32_t)(TIMELINE_16TH / 3)) {
             uint32_t when = dm_rpt_next[k];
             if (h->channel >= 0)
-                rq_hit(RQ_SEQ, RQ_ALL, when, gate, h->channel, h->note, dm.velocity[t][h->lane]);
+                rq_hit(RQ_SEQ, RQ_ALL, when, gate, h->channel, h->note,
+                       vary(t, h->lane, dm.velocity[t][h->lane], hit_step_at(h->track, when)));
             if (live_recording() && (step = hit_step_at(h->track, when)) >= 0 && step != dm_rpt_step[k]) {
                 dm_rpt_step[k] = (int8_t)step;
                 record_note(h->track, step, h->note);
@@ -1159,6 +1253,41 @@ static void rpt_tick(void)
             dm_rpt_hits++;
         }
     }
+}
+
+/* 0.12: knob H of the TRIG page: the selected drum's VAR (0-63); pushing it, beat-aware on or off. */
+static int32_t dm_var_acc;
+static void var_turn(int32_t track, int32_t counts)
+{
+    int32_t t = track - DM_FIRST, l = selected_lane(t), v = dm.var[t][l], a = v & VAR_AMOUNT;
+    dm_var_acc += counts;
+    while (dm_var_acc >= COUNTS) {
+        dm_var_acc -= COUNTS;
+        a++;
+    }
+    while (dm_var_acc <= -COUNTS) {
+        dm_var_acc += COUNTS;
+        a--;
+    }
+    a = a < 0 ? 0 : a > VAR_AMOUNT ? VAR_AMOUNT : a;
+    if (a != (v & VAR_AMOUNT)) {
+        dm.var[t][l] = (uint8_t)((v & ~VAR_AMOUNT) | a);
+        rearm(track);
+        say("VAR %d", a);
+    }
+    dm_dirty = 1;
+}
+
+static void var_flag(int32_t track, int32_t lane, int32_t flag)
+{
+    int32_t t = track - DM_FIRST;
+    dm.var[t][lane] ^= (uint8_t)flag;
+    rearm(track);
+    if (flag == VAR_BEAT)
+        say((dm.var[t][lane] & VAR_BEAT) ? "%s VAR BEAT" : "%s VAR ALL", (int32_t)dm_names[lane]);
+    else
+        say((dm.var[t][lane] & VAR_BOTH) ? "%s VAR +/-" : "%s VAR SOFTER", (int32_t)dm_names[lane]);
+    dm_dirty = 1;
 }
 
 /* Knob G of the TRIG page: the repeat rate. */
@@ -1325,11 +1454,23 @@ static void dm_loaded(int32_t found)
          * tracks start without settings). No pins. */
         uint8_t *b = (uint8_t *)&dm_store;
         int32_t n = dm_store.nkits > MAX_KITS ? MAX_KITS : dm_store.nkits;
-        for (int32_t i = (int32_t)sizeof(struct dm_kit) * n - 1; i >= 0; i--)
+        for (int32_t i = KIT_BYTES_V2 * n - 1; i >= 0; i--)    /* 16-byte kits, as version 2's */
             b[KITS_HEAD + i] = b[KITS_HEAD_V1 + i];
         for (int32_t k = n; k < 12; k++)
             dm_store.refs[k] = 0;
         dm_store.npins = 0;
+        dm_store.nkits = (uint8_t)n;
+        dm_store.version = 2;
+    }
+    if (found && dm_store.version == 2 && dm_store.nkits <= MAX_KITS) {
+        /* 0.11's block: 16-byte kits (notes, velocities). Moved up to 24 bytes from the last, VAR 0. */
+        uint8_t *b = (uint8_t *)&dm_store;
+        for (int32_t k = dm_store.nkits - 1; k >= 0; k--) {
+            for (int32_t i = KIT_BYTES_V2 - 1; i >= 0; i--)
+                b[KITS_HEAD + (int32_t)sizeof(struct dm_kit) * k + i] = b[KITS_HEAD + KIT_BYTES_V2 * k + i];
+            for (int32_t i = KIT_BYTES_V2; i < (int32_t)sizeof(struct dm_kit); i++)
+                b[KITS_HEAD + (int32_t)sizeof(struct dm_kit) * k + i] = 0;
+        }
         dm_store.version = KITS_VERSION;
         kits_trim();
     }
@@ -1477,6 +1618,21 @@ int32_t dm_key(void *brain, void *ev)
             return 1;
         }
         return 0;
+    }
+    if (key >= KEY_ENC_PUSH && key < KEY_ENC_PUSH + 8 && drum_track(track)) {
+        /* 0.12: pushing a knob. Drum Velocity: that drum's VAR softer only or up and down; TRIG, knob H: the selected
+         * drum's VAR beat-aware or not. Taken, down and up. */
+        int32_t knob = key - KEY_ENC_PUSH;
+        if (drum_page() == 2) {
+            if (!up && !(flags & CORE_KEY_REPEAT))
+                var_flag(track, knob, VAR_BOTH);
+            return 1;
+        }
+        if (!drum_page() && knob == 7 && shown_page_idx() == PAGE_MIDI_TRIG) {
+            if (!up && !(flags & CORE_KEY_REPEAT))
+                var_flag(track, selected_lane(track - DM_FIRST), VAR_BEAT);
+            return 1;
+        }
     }
     if (key == KEY_PTN) {
         dm_ptn_held = !up;              /* watched, never taken */
@@ -1663,6 +1819,10 @@ int32_t dm_enc(void *brain, void *ev)
         if (enc == ENC_G && drum_track(fw_active_track) && shown_page_idx() == PAGE_MIDI_TRIG) {
             rpt_turn(fw_active_track, counts);
             return 1;                   /* 0.11: knob G, the repeat rate */
+        }
+        if (enc == ENC_H && drum_track(fw_active_track) && shown_page_idx() == PAGE_MIDI_TRIG) {
+            var_turn(fw_active_track, counts);
+            return 1;                   /* 0.12: knob H, the selected drum's VAR */
         }
         if (!page || enc < 1 || enc > 8)
             return 0;
@@ -2034,6 +2194,9 @@ static void draw_drum_page(void *bmp, int32_t page, int32_t track)
                                 (int)dm.velocity[t][l]);
             if ((dm.mutes[t] >> l) & 1)
                 ((text_fn)fw_textf)(bmp, (const void *)fw_font5, x + 4, 59 - (top + 18), -1, "MUTE");
+            else if (dm.var[t][l] & (VAR_AMOUNT | VAR_BOTH))    /* 0.12: VAR: -n softer only, +-n up and down */
+                ((text_fn)fw_textf)(bmp, (const void *)fw_font5, x + 4, 59 - (top + 18), -1,
+                                    (dm.var[t][l] & VAR_BOTH) ? "+-%d" : "-%d", (int)(dm.var[t][l] & VAR_AMOUNT));
         }
         if (l == sel)
             ((rect_fn)fw_fillrect)(bmp, x + 2, y0 + 1, x + 24, y1 - 1, -1);
@@ -2074,6 +2237,13 @@ void dm_draw(void *bmp, void *ctrl)
                 ((text_fn)fw_textf)(bmp, (const void *)fw_font5, 85 - 2 * len, 12, -1, n);
             }
             ((text_fn)fw_textf)(bmp, (const void *)fw_font5, 78, 0, -1, "RPT");
+        }
+        {                               /* 0.12: knob H's box: the selected drum's VAR; its label BEAT when beat-aware */
+            int32_t t = track - DM_FIRST, l = selected_lane(t), v = dm.var[t][l], a = v & VAR_AMOUNT;
+            ((rect_fn)fw_fillrect)(bmp, 100, 0, 122, 24, 0);
+            ((rect_fn)fw_framerect)(bmp, 103, 6, 119, 23, -1);
+            ((text_fn)fw_textf)(bmp, (const void *)fw_font5, a >= 10 ? 107 : 109, 12, -1, a ? "%d" : "-", (int)a);
+            ((text_fn)fw_textf)(bmp, (const void *)fw_font5, 104, 0, -1, (v & VAR_BEAT) ? "BEAT" : "VAR");
         }
     }
     if (page) {

@@ -1,6 +1,6 @@
 {
   "id": "drummode",
-  "version": "0.11.3",
+  "version": "0.12.0",
   "license": "GPL-2.0-or-later",
   "title": "Drum Mode (Digitone MIDI track drum sequencer)",
   "category": "Sequencer",
@@ -71,6 +71,11 @@
       "event": "ev_render_params",
       "fn": "dm_render",
       "order": 60
+    },
+    {
+      "event": "ev_seq_midi",
+      "fn": "dm_seq_midi",
+      "order": 50
     }
   ],
   "contribute": [

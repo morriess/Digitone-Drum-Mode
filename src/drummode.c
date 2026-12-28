@@ -1151,6 +1151,68 @@ static void release_track(int32_t track)
             lane_off(k);
 }
 
+/* ---- the power-up copy (0.11.1) ---------------------------------------------------------------
+ * The Digitone boots into the copy of the project it keeps in RAM (the stored form, at 0x40555ff4, written raw
+ * to the +Drive at power-off and imported at boot: 0x400a8182, 0x40084ef4). The stock writes each of its own
+ * edits straight into that copy (a trig: 0x40008e1c); a full SERIALIZE into it happens only at boot, and SAVE
+ * PROJECT refreshes just its head (SERIALIZE(.., 0, 0x20): core's project data blocks). So the per-pattern
+ * settings (core's lane rows, which core adds only when a pattern's rows are serialized) never reached it, and
+ * a kit edit only at the next SAVE PROJECT: after a power cycle the pattern came up with Drum Mode off and the
+ * default notes (found on the unit, reproduced in digiemu: tests/test_reboot.py). Every POWERCOPY_TICKS the
+ * UI tick writes them in, as the stock does its own: the active pattern's rows (ROWS_SAVE, which core extends
+ * with the lanes) and the project data blocks in the head's gap, as core stamps them at a save. Measured in
+ * digiemu: pattern p's rows at +0x2084 + 0x4800 p (= the stored pattern + 0x1e84, as ROWS_SAVE's caller
+ * 0x40009212 passes them). */
+#define POWERCOPY           ((uint8_t *)0x40555ff4u)
+#define POWERCOPY_ROWS(p)   (POWERCOPY + 0x2084 + 0x4800 * (p))
+#define POWERCOPY_TICKS     16
+#define PATTERN_BYTES       0x1611d
+#define PATTERN_LOCKS       0x1e80
+#define PROJDATA_GAP        0x20
+#define PROJDATA_GAP_END    0x200
+#define PROJDATA_MAGIC      0x454c4b50u /* "ELKP" */
+typedef int32_t (*rows_save_fn)(uint8_t *out, const uint8_t *locks, int32_t a);
+#define FW_ROWS_SAVE        ((rows_save_fn)0x400090f2)  /* core's jmp at its entry adds the lanes */
+extern const struct core_projdata *const core_projdata[];   /* core's table, 0-ended */
+
+static void powercopy_blocks(void)
+{
+    uint32_t *out = (uint32_t *)(POWERCOPY + PROJDATA_GAP), *end = (uint32_t *)(POWERCOPY + PROJDATA_GAP_END);
+    if (*(uint32_t *)POWERCOPY != 0xbeefbaceu)
+        return;                             /* not a stored project (yet) */
+    *out++ = PROJDATA_MAGIC;
+    for (int32_t i = 0; core_projdata[i]; i++) {    /* as core's stamp (projdata.s) */
+        const struct core_projdata *d = core_projdata[i];
+        uint32_t size = d->size & ~CORE_PROJDATA_VARIABLE;
+        if (d->size & CORE_PROJDATA_VARIABLE) {
+            uint32_t n = (*(const uint32_t *)d->data + 3) & ~3u;
+            if (n && n <= size)
+                size = n;
+        }
+        if ((uint32_t)(end - out) * 4 < size + 12)
+            continue;                       /* does not fit: left out, as at a save */
+        *out++ = d->tag;
+        *out++ = size;
+        const uint32_t *src = (const uint32_t *)d->data;
+        for (uint32_t k = 0; k < size / 4; k++)
+            *out++ = src[k];
+    }
+    *out = 0;
+}
+
+static void powercopy_tick(void)
+{
+    static int32_t ticks;
+    if (++ticks < POWERCOPY_TICKS)
+        return;
+    ticks = 0;
+    uint32_t off = (uint32_t)(fw_pattern - fw_patterns);
+    if (*(uint32_t *)POWERCOPY != 0xbeefbaceu || off % PATTERN_BYTES || off / PATTERN_BYTES >= 128)
+        return;
+    FW_ROWS_SAVE(POWERCOPY_ROWS(off / PATTERN_BYTES), fw_pattern + PATTERN_LOCKS, 0);
+    powercopy_blocks();
+}
+
 /* ---- boot and the project -------------------------------------------------------------------- */
 /* The project may load before the UI starts (dm_loaded first): only the held keys are reset here. */
 static void store_reset(void)
@@ -1693,6 +1755,7 @@ void dm_tick(void *ctrl)
 {
     task_start();                       /* 0.11: the task that sends notes between steps */
     rpt_tick();
+    powercopy_tick();                   /* 0.11.1: the settings into the copy the Digitone boots from */
     if (pattern_follow()) {             /* the pattern changed (0.10): its settings are in dm */
         sq_rearm(0xf0u);
         dm_dirty = 1;

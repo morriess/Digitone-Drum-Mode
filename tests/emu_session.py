@@ -284,5 +284,18 @@ class Digitone:
     def halted(self):
         return getattr(self.s, 'halted', None)
 
-    def close(self):
+    def close(self, keep_card=False):
+        """keep_card: write the +Drive's changes (projects, the OS's power-up copy) into the home's card image first,
+        so reboot() can boot from them."""
+        if keep_card:
+            self.s.ev['esdhc'].card.flush()
         self.s.close()
+
+    @staticmethod
+    def reboot(home):
+        """A power cycle for the next Digitone(syx, home): cold boots the firmware again from the card as close(keep_card=True)
+        left it (digiemu --rebuild). Without it a session starts from the saved first-boot RAM, not from a boot."""
+        root = os.path.join(home, 'firmware')
+        (slug,) = os.listdir(root)
+        subprocess.run([sys.executable, '-m', 'emu.portable', '--home', home, '--rebuild', slug],
+                       cwd=DIGIEMU, check=True, stdout=subprocess.DEVNULL)

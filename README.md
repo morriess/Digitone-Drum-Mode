@@ -11,7 +11,7 @@ Inspired by the drum sequencers of the Elektron Digitakt and the Arturia
 BeatStep Pro. Built on [elekloader](https://github.com/irpina/elekloader)'s
 Digitone mk1 core and its sequencer-events mod.
 
-> **Beta: working on the unit.** 0.10.6 passed its unit test on 2026-11-24 (OS 1.44); 0.11.0 adds ratchets and note repeat (emulator): pads,
+> **Beta: working on the unit.** 0.10.6 passed its unit test on 2026-11-24 (OS 1.44); 0.11.0 adds ratchets and note repeat (emulator); 0.11.1 keeps the settings over a power cycle (checked on the unit 2026-12-28): pads,
 > recording, grid editing, the running light, DRUM pages, mutes, settings per pattern, pattern
 > and bank select and chains all work. No known bugs are open; a few choices are parked. See
 > [Known bugs](#known-bugs) and [docs/debugging.md](docs/debugging.md).
@@ -181,6 +181,12 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
 
 **Fixed** (details in the [debugging log](docs/debugging.md) and the
 [design notes](docs/design.md))
+- **After a power cycle Drum Mode was off and the notes the defaults** (found on the unit in
+  0.11.0, fixed in 0.11.1, checked on the unit). The Digitone boots from a copy of the project it
+  keeps in RAM and writes at power-off; the stock writes its own edits into it, but Drum Mode's
+  per-pattern settings (core's lanes) never got there and its kits only at SAVE PROJECT. Now the UI
+  tick writes both in, four times a second. Test: `tests/test_reboot.py` (with POWER_OFF_IMAGE=1
+  it writes the power-off image as the OS does, then cold boots).
 - **A pattern reload brought back the wrong kit** (found on the unit in 0.10.6, fixed in 0.11.0,
   to check). Patterns keep only their kit's number, so a saved pattern's kit could be changed or
   reused afterwards, and a reload gave Drum Mode off or another pattern's newest kit. Now a pattern
@@ -224,7 +230,7 @@ on Debian/Ubuntu: `apt install gcc-m68k-linux-gnu`).
 This fetches [elekloader](https://github.com/irpina/elekloader) at a fixed commit
 (core-dn1 5.4, seq-events-dn1 0.1), builds them and the mod in `src/`, checks they
 combine, and writes `out/Digitone_OS1.44_DrumMode.syx`, shown as OS version
-**D110** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0).
+**D111** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1).
 
 ## Testing in the emulator
 

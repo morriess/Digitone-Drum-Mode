@@ -177,3 +177,17 @@ Debug 2 tells apart why the recorded steps don't count:
   [design.md, "What the emulator can't show"](design.md#what-the-emulator-cant-show). In short,
   the main CPU's path to the DIN jack is checked down to the bytes on the wire, so whatever differs
   on the unit is outside it (the boot flags' paths, timing, or the unit's own project).
+
+## Note repeat timing on the unit (0.11.2–0.11.3, 2026-12-28)
+
+- On the unit 0.11.2's repeats "swing or miss". 0.11.3 fixes the step length at the press (two-step
+  average rounded to a track speed) and anchors the grid on the fire swing did not delay. In digiemu
+  0.11.2 already passed with swing 80, so this was not reproduced; to be checked on the unit.
+- Open lead: the note task (dm_task) sends only when dm_render (ev_render_params, the audio
+  hook) posts its semaphore, so on the unit repeats and roll hits go out at that hook's rate. digiemu
+  force-satisfies every sem_pend (longrun.py, unblock=True) and never called dm_render in a probe,
+  so its task busy-loops and sends on time: the emulator cannot show this. If 0.11.3 still drifts,
+  make a test build that shows on screen how late notes leave (fw_timeline at send vs e->time), then
+  wake the task on time.
+- CPU, counted in digiemu (Drum Mode's own code, per emulated second): UI side ~50k instructions,
+  the power-up copy (stock ROWS_SAVE, 4/s) ~15k; dm_task's ~450k there is the busy loop above.

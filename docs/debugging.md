@@ -191,3 +191,13 @@ Debug 2 tells apart why the recorded steps don't count:
   wake the task on time.
 - CPU, counted in digiemu (Drum Mode's own code, per emulated second): UI side ~50k instructions,
   the power-up copy (stock ROWS_SAVE, 4/s) ~15k; dm_task's ~450k there is the busy loop above.
+
+## Seen once on the unit: a boot hang after flashing 0.12.0, then synth Sounds lost (2026-12-29)
+
+- Right after flashing D120 the Digitone stuck on boot; after a few power cycles it booted. The pattern's notes
+  and Drum Mode settings were kept, but the synth tracks' Sounds were not what they were.
+- Not reproduced: in digiemu 0.12 cold boots fine from 0.11's power-up copy (kit block moved to version 3,
+  Drum Mode on, notes kept). Drum Mode writes only the active pattern's rows and the project data gap into the
+  power-up copy, not the Sounds. Guess: the power-off write during the half-started boots stored a bad copy.
+- Parked at the user's request. If it comes back: change a Sound without saving and power cycle on D120, then on
+  D113, and note which screen a hang stops on.

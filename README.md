@@ -61,6 +61,19 @@ to see, what you're using Drum Mode for, or what could work better.
 
 ## Plans
 
+**To do (2026-12-29)**
+- **Pack the kits tighter.** A kit is 24 bytes since 0.12 (8 notes, velocities and VAR, a byte
+  each). Notes and velocities need 7 bits, VAR's amount and its two switches 6 (VAR in steps of
+  4): about 20 bytes a kit. Beside DigiArp (264 bytes of project data) that gives about 7 kits
+  instead of the 5 the combined firmware is built with now; shrinking the 40-byte head (mostly
+  the reload pins) too could bring back all 8. No core change. Old kit blocks (versions 1-3) must
+  still load.
+- **Later, the real fix: kits in the pattern.** Core keeps per-pattern data only as lanes (one
+  16-bit value per track, 10 lanes shared by all mods), too small for a kit. A core extension
+  (e.g. a mod may keep up to 128 bytes per track per pattern, saved in one more lock row through
+  the rows hook core already owns) would let every pattern carry its own kit: no shared pool, no
+  `KIT MEM FULL`, no pins. Propose it to elekloader, or carry it in our own build.
+
 **Nice to have**
 - **Screen overview of all lanes:** an 8 × 16 grid, e.g. shown while TRIG is held, the
   selected lane highlighted.

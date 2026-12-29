@@ -270,7 +270,7 @@ done
 ```
 
 Each test set takes a few minutes; screenshots land in its work folder. All 18 sets pass on
-0.12.2 (2026-12-29, 300 checks; test_reboot with POWER_OFF_IMAGE=1, test_kits_upgrade with
+0.12.2 (2026-12-29, 288 checks; test_reboot with POWER_OFF_IMAGE=1, test_kits_upgrade with
 0.11.2's firmware as the old one).
 
 ## Layout

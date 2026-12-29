@@ -169,6 +169,8 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
 - **0.12.0 (2026-12-29):** VAR on knob H, beat-aware, softer or louder, each drum's own velocity
   on shared steps, repeats and rolls varied, VAR kept over reload and power cycle: all work. Asked
   for: VAR higher, FUNC jumps, repeats counted from the press (1/4 came on 4, 8, 12, 16): in 0.12.1.
+- **0.12.1 (2026-12-29):** VAR to 126, FUNC + knob H jumps, repeats from the press (1/4 and 1/8):
+  work. With FUNC held the boxes were gone (the stock's FUNC view): drawn there too in 0.12.2.
 - **0.11.1/0.11.2 (2026-12-28):** settings survive a power cycle, saved and unsaved (the bug
   found on 0.11.0); a pattern reload brings back its own kit (FUNC + NO and RELOAD FROM); ratchets
   (RLL); note repeat works with the new rates, but its timing was off (fixed in 0.11.3, to check).
@@ -253,7 +255,7 @@ on Debian/Ubuntu: `apt install gcc-m68k-linux-gnu`).
 This fetches [elekloader](https://github.com/irpina/elekloader) at a fixed commit
 (core-dn1 5.4, seq-events-dn1 0.1), builds them and the mod in `src/`, checks they
 combine, and writes `out/Digitone_OS1.44_DrumMode.syx`, shown as OS version
-**D121** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3, D120 = 0.12.0, D121 = 0.12.1).
+**D122** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3, D120 = 0.12.0, D121 = 0.12.1, D122 = 0.12.2).
 
 ## Testing in the emulator
 

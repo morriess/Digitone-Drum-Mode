@@ -2233,8 +2233,10 @@ void dm_draw(void *bmp, void *ctrl)
 {
     int32_t track = fw_active_track, t, page;
     (void)ctrl;
-    if (!on_page())
-        return;                         /* a menu or another screen is on top: leave it alone */
+    if (!on_page() && !(dm_func_held && drum_track(track) && shown_page_idx() == PAGE_MIDI_TRIG))
+        return;                         /* a menu or another screen is on top: leave it alone. 0.12.2: but with FUNC
+                                         * held the TRIG page stays in sight under the stock's FUNC view: keep its
+                                         * ROLL, RPT and VAR boxes there, for FUNC + knob H */
     page = (track >= DM_FIRST && track < DM_FIRST + DM_TRACKS) ? drum_page() : 0;
     if (!page && drum_track(track) && shown_page_idx() == PAGE_MIDI_LFO) {
         /* 0.10.6: the LFO page is one page; the stock says "LFO (1/2)", counting DRUM as page 2 of the LFO group. The

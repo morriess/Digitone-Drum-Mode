@@ -303,11 +303,46 @@ both mods' tests pass; until 2026-11-19 the folder digiarp-core5 in this repo).
   A pattern without a value takes dm (the pattern played before) in the UI tick; at interrupt level
   pattern_follow only reads.
 
+- **The power-up copy (0.11.1).** The Digitone boots from the stored form of the project it keeps in
+  RAM (0x40555ff4, the settings head before it at 0x40555ee4; 0x2a7514 bytes), written raw to the
+  +Drive at power-off (0x400a8182, sectors 0x7a000 / 0x7c000) and imported at boot (0x400a8360 reads it,
+  0x40084ef4 imports it through core's hooked import). The stock writes each of its own edits straight
+  into that copy (a trig: 0x40008e1c); a full SERIALIZE into it happens only at boot, and SAVE PROJECT
+  refreshes just its head (SERIALIZE(.., 0, 0x20): core's project data gap). So the lane rows never got
+  there and DRMK only at a save: after a power cycle Drum Mode was off with the default notes. The UI
+  tick now writes both in every 16 ticks: the active pattern's rows with ROWS_SAVE (0x400090f2, so core
+  adds the lanes) at +0x2084 + 0x4800 p (the stored pattern + 0x1e84), and the gap, stamped as core does
+  from its core_projdata table. digiemu doesn't switch off: tests/test_reboot.py (POWER_OFF_IMAGE=1)
+  writes the image as 0x400a8182 does and cold boots (`Digitone.reboot`).
+
+- **Each drum's velocity and VAR (0.12).** The sequencer's MIDI out passes core's ev_seq_midi, one
+  3-byte message per note, before it goes into the engine's buffers; a velocity changed there reaches
+  DIN (the harness's take_midi logs the notes before it: read `din_sent`). dm_fire_notes decides each
+  lane's velocity with VAR (amount 0-63 in steps of 2, VAR_BOTH up or down, VAR_BEAT a quarter on steps
+  0, 4, 8, 12) and keeps it with the fire's time in a ring of 4 per track; dm_seq_midi gives a note the
+  newest step fired more than 1/16 step before it. A step's notes go out as the next step fires, just
+  before or just after it, so 0.12.0's play/next pair swapped at the fire now and then gave a note the
+  step before's velocity (0.12.1). Rolls vary each hit as they're queued, repeats each repeat. Kits
+  are 24 bytes since 0.12 (kits version 3: notes, velocities, VAR); version 1 and 2 blocks are moved up
+  at load (tests/test_kits_upgrade.py). Beside DigiArp only 5 fit the gap (a combined build sets
+  MAX_KITS 5); packing them is on the plans.
+
+- **Note repeat (0.11.2-0.12.1).** Rates 1/4 to 1/32 with triplets, in the track's steps. The step
+  length is fixed at the press: the last two intervals averaged (swing cancels over a pair) and rounded
+  to a track speed's step (TIMELINE_16TH at 1X); 0.11.2 re-measured one swung interval at every tick.
+  Since 0.12.1 the repeats count from the step the press falls on (the nearest on the steps' grid): the
+  beat grid of 0.11.2 put 1/4 on steps 1, 5, 9, 13 in digiemu but on 4, 8, 12, 16 on the unit.
+
 ## What the emulator can't show
 
 Everything above was tested in [digiemu](https://github.com/irpina/digiemu). Its own docs
 (README "Not yet", docs/STATUS.md "Known limits", docs/FIRMWARE-CHECK.md "What none of it can
 see", at commit 6f2d619) list what it doesn't model. The parts that matter for Drum Mode:
+
+- **Tasks never wait.** digiemu satisfies every sem_pend at once (longrun.py), and never called
+  dm_render (ev_render_params) in a probe, so Drum Mode's note task busy-loops there and sends on
+  time. On the unit the task waits for dm_render, so repeats and roll hits leave at that hook's rate.
+- **The power cycle**: see the power-up copy above.
 
 - **The second processor (firmware section 8, an ARM) never runs**, but it turns out not to be
   on the DIN MIDI path. In OS 1.44 the main CPU sends MIDI out itself: the pads' notes (port

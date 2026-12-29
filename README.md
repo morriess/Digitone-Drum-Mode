@@ -154,7 +154,6 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
 - **"16T" fits in the RPT box** on the TRIG page (0.11.2's rates; not yet seen on the unit).
 - **Beat-aware VAR without the odd soft hit on a beat** (0.12.1: each note now takes its own
   step's velocities; in 0.12.0 a note now and then got the step before's, seen in digiemu).
-- **FUNC + knob H shows the VAR box** while FUNC is held (0.12.2).
 - **Note repeat with swing:** since 0.12.1 the repeats count from the press (1/4 and 1/8 work on
   the unit); still to try with swing on and with the triplets.
 - **0.10.x projects open with their kits** (passes in the emulator; not yet on the unit).
@@ -169,7 +168,8 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
   on shared steps, repeats and rolls varied, VAR kept over reload and power cycle: all work. Asked
   for: VAR higher, FUNC jumps, repeats counted from the press (1/4 came on 4, 8, 12, 16): in 0.12.1.
 - **0.12.1 (2026-12-29):** VAR to 126, FUNC + knob H jumps, repeats from the press (1/4 and 1/8):
-  work. With FUNC held the boxes were gone (the stock's FUNC view): drawn there too in 0.12.2.
+  work. With FUNC held the boxes were gone (the stock's FUNC view): drawn there too in 0.12.2,
+  which shows them (checked on the unit).
 - **0.11.1/0.11.2 (2026-12-28):** settings survive a power cycle, saved and unsaved (the bug
   found on 0.11.0); a pattern reload brings back its own kit (FUNC + NO and RELOAD FROM); ratchets
   (RLL); note repeat works with the new rates, but its timing was off (fixed in 0.11.3, to check).

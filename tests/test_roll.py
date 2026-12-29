@@ -120,6 +120,23 @@ def main():
         check('RPT %s: stops when let go' % name, not after, str(after))
     d.screen_png(os.path.join(work, 'trig-rpt.png'))
 
+    # 0.12.1: the repeats count from the step the press falls on: 1/4 pressed on step 3 repeats on 7, 11, 15.
+    rate('4')
+    d.take_midi()
+    d.tap('PLAY', hold_ms=30, after_ms=500)
+    tl0 = tl()
+    hits(250, 36, tl0)                          # two steps in (125 ms a step at 120)
+    d.press('1', after_ms=0)
+    held = hits(2000, 36, tl0)
+    d.release('1', after_ms=0)
+    d.tap('STOP', after_ms=300)
+    d.tap('STOP', after_ms=300)
+    reps = held[1:]
+    print('RPT 4 pressed on step 3: held', held)
+    check('RPT 4 pressed later: repeats 4 steps apart from the press step',
+          len(reps) >= 2 and held and all(abs(((x - held[0]) / 4) - round((x - held[0]) / 4)) * 4 < 0.6 for x in reps)
+          and abs(reps[0] - held[0] - 4) < 0.6, str(held))
+
     # 0.11.3: with swing the repeats stay straight and on the beat (0.11.2 measured the step from two swung fires).
     d.tap('TEMPO', after_ms=500)
     d.turn('E', 120, after_ms=10)               # swing up (80, the most)

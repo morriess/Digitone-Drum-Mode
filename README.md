@@ -39,10 +39,12 @@ to see, what you're using Drum Mode for, or what could work better.
   fills), set per drum per step with knob E (ROLL) of the TRIG page on held steps in GRID
   RECORDING.
 - **Note repeat (0.11):** knob G (RPT) of the TRIG page sets 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T or
-  1/32 (0.11.2; was 16, 32, 64); a held pad then repeats in time while playing, on the beat's grid, and
+  1/32 (0.11.2; was 16, 32, 64); a held pad then repeats in time while playing, counted from the step
+  it was pressed on (0.12.1: at 1/4, pressed on step 3, it repeats on 7, 11, 15), and
   LIVE RECORDING writes it on the nearest steps (1/32 with roll 2; triplets rounded to the steps).
 - **VAR, velocity variation (0.12):** knob H (VAR) of the TRIG page sets the selected drum's random
-  range, 0-63: each hit plays up to that much softer than its velocity. Push knob H for beat-aware
+  range, 0-126 in steps of 2 (0.12.1; FUNC + knob H jumps by 16): each hit plays up to that much
+  softer than its velocity. Push knob H for beat-aware
   (the box says BEAT): a quarter of the range on steps 1, 5, 9, 13, all of it between them. On the
   Drum Velocity page, push a drum's knob to switch it between softer only (-n) and softer or louder
   (+-n). Decided as each note goes out (steps, rolls and repeats; a pad played by hand plays as set),
@@ -164,6 +166,9 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
   whether a cleaner way exists (the firmware's own held-key state).
 
 **Unit test results**
+- **0.12.0 (2026-12-29):** VAR on knob H, beat-aware, softer or louder, each drum's own velocity
+  on shared steps, repeats and rolls varied, VAR kept over reload and power cycle: all work. Asked
+  for: VAR higher, FUNC jumps, repeats counted from the press (1/4 came on 4, 8, 12, 16): in 0.12.1.
 - **0.11.1/0.11.2 (2026-12-28):** settings survive a power cycle, saved and unsaved (the bug
   found on 0.11.0); a pattern reload brings back its own kit (FUNC + NO and RELOAD FROM); ratchets
   (RLL); note repeat works with the new rates, but its timing was off (fixed in 0.11.3, to check).
@@ -248,7 +253,7 @@ on Debian/Ubuntu: `apt install gcc-m68k-linux-gnu`).
 This fetches [elekloader](https://github.com/irpina/elekloader) at a fixed commit
 (core-dn1 5.4, seq-events-dn1 0.1), builds them and the mod in `src/`, checks they
 combine, and writes `out/Digitone_OS1.44_DrumMode.syx`, shown as OS version
-**D120** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3, D120 = 0.12.0).
+**D121** on the unit (the label follows the version: D100 = 0.10, D110 = 0.11.0, D111 = 0.11.1, D112 = 0.11.2, D113 = 0.11.3, D120 = 0.12.0, D121 = 0.12.1).
 
 ## Testing in the emulator
 

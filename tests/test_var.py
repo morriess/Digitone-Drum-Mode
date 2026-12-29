@@ -68,8 +68,9 @@ def main():
         tl0, out, t0 = tl(), {}, d.s.now_ms()
         while d.s.now_ms() - t0 < ms:
             d.wait(2)
+            playing = (peek('dm_fire') - 1) % 16    # the step fired last is one ahead of the one playing
             for n, v in din():
-                out.setdefault(n, []).append((round((tl() - tl0) / L16) % 16, v))
+                out.setdefault(n, []).append((playing, v))
         d.tap('STOP', after_ms=300)
         d.tap('STOP', after_ms=300)
         return out
@@ -84,12 +85,21 @@ def main():
             d.tap(str(k), hold_ms=40, after_ms=120)
         d.tap('RECORD', after_ms=400)
     d.tap('TRIG', after_ms=400)                 # the hat is the selected drum
+    hat_var = S['dm'] + 72 + 2                  # the hat's VAR byte (amount in steps of 2, since 0.12.1)
+
+    def set_var(value):
+        """Knob H a detent at a time until the hat's VAR is value (fast bursts lose detents in digiemu)."""
+        for _ in range(80):
+            now = 2 * (d.mem(hat_var, 1)[0] & 63)
+            if now == value:
+                return
+            d.turn('H', 1 if value > now else -1, after_ms=150)
     got = play(2200)
     bd0, ch0 = [v for _, v in got.get(BD, [])], [v for _, v in got.get(CH, [])]
     check('VAR 0: kick and hat at 100', bd0 and ch0 and set(bd0) == {100} and set(ch0) == {100},
           'kick %s hat %s' % (bd0[:8], ch0[:8]))
 
-    d.turn('H', 40, after_ms=30)
+    set_var(40)
     d.wait(300)
     d.screen_png(os.path.join(work, 'trig-var.png'))
     got = play(4300)
@@ -106,6 +116,7 @@ def main():
     beats = [v for s, v in got.get(CH, []) if s % 4 == 0]
     off = [v for s, v in got.get(CH, []) if s % 4]
     print('beat-aware, hat on the beats:', beats, 'between:', off[:16])
+    print('  all (step, velocity):', got.get(CH, [])[:20], 'kick:', got.get(BD, [])[:6])
     check('beat-aware: on the beats within 10 of 100', beats and all(90 <= v <= 100 for v in beats), str(beats))
     check('beat-aware: between them still varied, down to 60', off and min(off) < 90 and min(off) >= 60, str(off))
     d.tap('#53', hold_ms=60, after_ms=400)      # back to all steps
@@ -121,9 +132,26 @@ def main():
     check('up and down: 60-127, some above 100', ch and all(60 <= v <= 127 for v in ch) and max(ch) > 100,
           str(ch[:16]))
     k0 = d.mem(S['dm_store'] + 40, 24)
-    check('the kit keeps VAR (hat: 40, up and down)', k0[16 + 2] == (40 | 0x40), k0.hex())
+    check('the kit keeps VAR (hat: 40, up and down)', k0[16 + 2] == (20 | 0x40), k0.hex())
 
-    d.tap('TRIG', after_ms=400)                 # RPT 16, the hat held: its repeats vary
+    d.tap('TRIG', after_ms=400)
+    dm = hat_var
+    d.press('FUNC', after_ms=100)
+    d.turn('H', 1, after_ms=100)
+    d.wait(200)
+    up = d.mem(dm, 1)[0] & 63
+    d.turn('H', -2, after_ms=100)
+    d.wait(200)
+    down = d.mem(dm, 1)[0] & 63
+    d.release('FUNC', after_ms=200)
+    check('FUNC + knob H jumps by 16: 40 -> 48 -> 32 -> 16', (2 * up, 2 * down) == (48, 16), '%d %d' % (2 * up, 2 * down))
+    set_var(126)
+    d.turn('H', 3, after_ms=150)                # past the top stays there
+    d.wait(300)
+    top = 2 * (d.mem(dm, 1)[0] & 63)
+    check('VAR goes up to 126', top == 126, str(top))
+    set_var(40)
+    # RPT 16, the hat held: its repeats vary
     d.turn('G', -10, after_ms=30)
     d.turn('G', 5, after_ms=30)
     d.tap('PLAY', hold_ms=30, after_ms=500)

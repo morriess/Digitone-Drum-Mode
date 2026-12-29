@@ -35,7 +35,7 @@ def main():
         return int.from_bytes(d.mem(0x80004614, 4), 'big')
 
     def fired():                          # MIDI A's last fired step and its time
-        step, prev, t, pt = struct.unpack('>iiII', d.mem(S['dm_fire'], 16))
+        step, prev, prev2, t, pt, pt2 = struct.unpack('>iiiIII', d.mem(S['dm_fire'], 24))   # 0.11.3: + prev2
         return step, t
 
     def wait_for(step_playing, phase):

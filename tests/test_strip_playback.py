@@ -36,7 +36,7 @@ def main():
         return int.from_bytes(d.mem(0x80004614, 4), 'big')
 
     def fired():
-        s, _, t, _ = struct.unpack('>iiII', d.mem(S['dm_fire'], 16))
+        s, _, _, t, _, _ = struct.unpack('>iiiIII', d.mem(S['dm_fire'], 24))   # 0.11.3: + prev2
         return s, t
 
     def wait_for(step_playing, phase):

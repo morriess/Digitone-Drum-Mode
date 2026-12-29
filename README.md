@@ -269,10 +269,9 @@ for t in tests/test_*.py; do
 done
 ```
 
-Each test set takes a few minutes; screenshots land in its work folder. All sets passed on
-0.11.0 (238 checks then). On 0.12.2 these were run and pass: test_var (12), test_roll (32),
-test_pattern_settings (19), test_reboot (10, with POWER_OFF_IMAGE=1), test_kits_upgrade (5, with
-0.11.2's firmware as the old one); the others last ran on 0.11.0.
+Each test set takes a few minutes; screenshots land in its work folder. All 18 sets pass on
+0.12.2 (2026-12-29, 300 checks; test_reboot with POWER_OFF_IMAGE=1, test_kits_upgrade with
+0.11.2's firmware as the old one).
 
 ## Layout
 

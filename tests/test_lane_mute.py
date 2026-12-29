@@ -36,7 +36,7 @@ def main():
 
     def wait_for(step_playing, phase):
         for _ in range(4000):
-            s, _, t, _ = struct.unpack('>iiII', d.mem(S['dm_fire'], 16))
+            s, _, _, t, _, _ = struct.unpack('>iiiIII', d.mem(S['dm_fire'], 24))   # 0.11.3: + prev2
             if s == (step_playing + 1) % 16 and (timeline() - t) >= phase * STEP:
                 return True
             d.wait(2)

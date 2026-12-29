@@ -55,7 +55,7 @@ def main():
         """Run until step_playing (0-15) plays and `phase` of it has passed; the sequencer fires a step one step
         before it plays, so step s plays from the fire of s + 1."""
         for _ in range(4000):
-            st, _, t, _ = struct.unpack('>iiII', d.mem(S['dm_fire'], 16))
+            st, _, _, t, _, _ = struct.unpack('>iiiIII', d.mem(S['dm_fire'], 24))   # 0.11.3: + prev2
             if st == (step_playing + 1) % 16 and ((d.peek32(S['fw_timeline']) - t) & 0xFFFFFFFF) >= phase * STEP:
                 return True
             d.wait(2)

@@ -151,13 +151,12 @@ step like the stock's playhead (0.10.6); settings per pattern and per track (0.1
   [docs/design.md](docs/design.md) ("Open: a UI hang in the emulator").
 
 **To check on the unit**
-- **0.11.3: note repeat on the beat.** On the unit (0.11.2) the repeats worked but swung or
-  missed: the step length was measured from the last two fires at every tick, so swing and fire
-  jitter moved each repeat. 0.11.3 fixes the step length at the press (two-step average, rounded
-  to a track speed) and starts the grid from the fire swing did not delay. The emulator never showed
-  the drift (its fires are steady, and swing 80 left 0.11.2's repeats even too), so this is a fix
-  for what the unit may do, not a reproduced bug. Check that 4, 8, 16 and the triplets sit on the
-  beat, with and without swing, and that "16T" fits in the RPT box.
+- **"16T" fits in the RPT box** on the TRIG page (0.11.2's rates; not yet seen on the unit).
+- **Beat-aware VAR without the odd soft hit on a beat** (0.12.1: each note now takes its own
+  step's velocities; in 0.12.0 a note now and then got the step before's, seen in digiemu).
+- **FUNC + knob H shows the VAR box** while FUNC is held (0.12.2).
+- **Note repeat with swing:** since 0.12.1 the repeats count from the press (1/4 and 1/8 work on
+  the unit); still to try with swing on and with the triplets.
 - **0.10.x projects open with their kits** (passes in the emulator; not yet on the unit).
 - **The 1.5-second rule (0.9.2):** *Unit (2026-11-24): seems to work; final confirmation later.*
   After a bank pick (BANK + trig 16) the emulator never sent that key's release, so a trig key

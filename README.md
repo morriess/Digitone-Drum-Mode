@@ -11,7 +11,7 @@ Inspired by the drum sequencers of the Elektron Digitakt and the Arturia
 BeatStep Pro. Built on [elekloader](https://github.com/irpina/elekloader)'s
 Digitone mk1 core and its sequencer-events mod.
 
-> **Beta: working on the unit.** 0.10.6 passed its unit test on 2026-11-24 (OS 1.44); 0.11.0 adds ratchets and note repeat (emulator); 0.11.1 keeps the settings over a power cycle (checked on the unit 2026-12-28): pads,
+> **Beta: working on the unit.** 0.10.6 passed its unit test on 2026-11-24 (OS 1.44); 0.11 adds ratchets and note repeat, 0.11.1 keeps the settings over a power cycle, 0.12 adds velocity variation (VAR) and each drum's own velocity on shared steps (all checked on the unit, 2026-12-28 and 29): pads,
 > recording, grid editing, the running light, DRUM pages, mutes, settings per pattern, pattern
 > and bank select and chains all work. No known bugs are open; a few choices are parked. See
 > [Known bugs](#known-bugs) and [docs/debugging.md](docs/debugging.md).
@@ -25,7 +25,7 @@ Digitone mk1 core and its sequencer-events mod.
 [open an issue](https://github.com/morriess/Digitone-Drum-Mode/issues) and tell me what you'd like
 to see, what you're using Drum Mode for, or what could work better.
 
-## What it does (0.11.0)
+## What it does (0.12.2)
 
 - **Drum Mode per MIDI track and per pattern:** hold the track key → Mod Menu → DRUM MODE.
 - **8 drum pads** on trig keys 1–8, each lane with its own note and velocity, all on the
@@ -55,8 +55,8 @@ to see, what you're using Drum Mode for, or what could work better.
 - **On screen and LEDs:** a lane strip that follows playback, the selected lane's pad lit, and
   keys 1–16 as a running light in time with the pattern: one key per step, red for the whole
   step like the stock's playhead (0.10.6).
-- **Settings per pattern and per track,** kits (notes and velocities) shared in the project,
-  at most 8 (0.11; 10 before); a new pattern starts with Drum Mode off and the default notes (0.10.3, being
+- **Settings per pattern and per track,** kits (notes, velocities and VAR) shared in the project,
+  at most 8 (0.11; 10 before; 5 beside DigiArp); kept over a power cycle, saved or not (0.11.1); a new pattern starts with Drum Mode off and the default notes (0.10.3, being
   tried out).
 - **The stock's own trig key functions stay:** pattern and bank select, chains, FUNC + trig in
   recording.

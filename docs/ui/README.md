@@ -1,6 +1,6 @@
 # Drum Mode UI additions
 
-Everything Drum Mode adds to the Digitone mk1's screen, keys and LEDs, as of **0.11.0**.
+Everything Drum Mode adds to the Digitone mk1's screen, keys and LEDs, as of **0.12.2**.
 For how to install and use it step by step, see the [user manual](../MANUAL.md).
 
 The screenshots are of the real firmware running in
@@ -180,9 +180,15 @@ On a Drum Mode track Drum Mode draws two boxes in the MIDI TRIG page's empty kno
 | Box | Knob | Shows | Turned |
 | --- | --- | --- | --- |
 | **ROLL** | E | in GRID RECORDING with a step held: the selected drum's roll on it, **x1**-**x4**; else **-** | sets that roll on every held step that plays the drum (the corner says `ROLL n`) |
-| **RPT** | G | the track's note repeat rate: **-**, **16**, **32**, **64** | steps through them (the corner says `RPT 1/n`) |
+| **RPT** | G | the track's note repeat rate: **-**, **4**, **4T**, **8**, **8T**, **16**, **16T**, **32** (0.11.2) | steps through them (the corner says `RPT 1/n`) |
+| **VAR** | H | the selected drum's velocity variation, **-** or 2-126; the label says **BEAT** when beat-aware (0.12) | 2 a detent, 16 with FUNC held (the corner says `VAR n`); pushing H switches beat-aware |
 
-![ROLL with a held step](trig-roll.png) ![RPT set to 64](trig-repeat.png)
+The boxes stay drawn while FUNC is held (0.12.2). On the **Drum Velocity** page a drum's cell shows its
+VAR under the velocity, `-n` (softer only) or `+-n` (softer or louder); pushing the drum's knob switches.
+
+![ROLL with a held step](trig-roll.png) ![RPT set to 64 (0.11.0; 0.11.2's rates go to 32)](trig-repeat.png)
+
+![VAR 40 on the hat](trig-var.png) ![The Drum Velocity page with the hat's VAR, softer or louder](drum-velocity-var.png)
 
 In GRID RECORDING a step whose selected drum has a roll lights **white** (a plain step red).
 

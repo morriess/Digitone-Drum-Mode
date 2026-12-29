@@ -2,14 +2,14 @@
 
 # Drum Mode user manual
 
-**Drum Mode 0.11.0 for the Elektron Digitone mk1 / Digitone Keys, OS 1.44**
+**Drum Mode 0.12.2 for the Elektron Digitone mk1 / Digitone Keys, OS 1.44**
 
 Drum Mode turns a Digitone MIDI track into an 8-lane drum sequencer. Trig keys 1–8
 become drum pads, each playing its own note on the track's MIDI channel, so you can play,
 record and program a whole kit on one MIDI track. The screen and the trig key LEDs show
 each drum as it plays.
 
-> **Beta.** 0.10.6 works on a real Digitone (OS 1.44, tested 2026-11-24). Back up your
+> **Beta.** 0.12.2 works on a real Digitone (OS 1.44, tested 2026-12-29). Back up your
 > projects before installing. The stock OS can always be reinstalled (see
 > [Uninstalling and recovery](#uninstalling-and-recovery)).
 
@@ -24,7 +24,7 @@ each drum as it plays.
 7. [Live recording](#live-recording)
 8. [Programming steps on the grid](#programming-steps-on-the-grid)
 9. [Muting a drum](#muting-a-drum)
-10. [Ratchets and note repeat](#ratchets-and-note-repeat)
+10. [Ratchets, note repeat and velocity variation](#ratchets-note-repeat-and-velocity-variation)
 11. [What the screen and LEDs show](#what-the-screen-and-leds-show)
 12. [Settings per pattern, saving and the stock OS](#settings-per-pattern-saving-and-the-stock-os)
 13. [Quick reference](#quick-reference)
@@ -62,7 +62,7 @@ project either. You build it from your own copy of the stock OS file.
   ```
 
   The firmware appears as `out/Digitone_OS1.44_DrumMode.syx` (it shows as OS version
-  **D110** for 0.11.0).
+  **D122** for 0.12.2).
 - **Later: the elekloader Mod Shop.** Once Drum Mode is listed there, you'll be able to
   tick it in the [Mod Shop](https://elekloader.github.io/shop/) and build the firmware in
   your browser from your own stock OS file.
@@ -87,7 +87,7 @@ them, but a backup costs a minute and covers you if anything goes wrong.
 ### 4. Check it
 
 The Digitone starts as normal, and the OS version on its boot screen now reads **D1xx**
-instead of 1.44 (D110 for 0.11.0).
+instead of 1.44 (D122 for 0.12.2).
 Hold any track key on its own: a **Mod Menu** opens with a **DRUM MODE** tile. Press
 **NO** to close it.
 
@@ -184,7 +184,9 @@ The eight knobs match the eight cells:
 
 - **Drum Notes** shows each lane's note name and number (the Digitone's naming, where 60
   is C5). Turning a knob plays each new note.
-- **Drum Velocity** shows each lane's velocity. A muted lane also says `MUTE`.
+- **Drum Velocity** shows each lane's velocity. A muted lane also says `MUTE`; a lane with
+  velocity variation shows it underneath, `-40` (softer only) or `+-40` (softer or louder). Push a
+  drum's knob to switch between the two (see [Velocity variation](#velocity-variation-var)).
 - The **selected lane** (see [Programming steps on the grid](#programming-steps-on-the-grid))
   has its cell inverted.
 
@@ -192,7 +194,8 @@ On a MIDI track without Drum Mode these pages say `DRUM MODE IS OFF`, and the kn
 nothing there.
 
 Notes and velocities belong to the track and are saved with the project. Velocity sets
-how hard a lane plays, both when you hit its pad and when the sequencer plays it.
+how hard a lane plays, both when you hit its pad and when the sequencer plays it. Since 0.12
+every drum plays at its own velocity, also when several drums share a step.
 
 ## Live recording
 
@@ -203,7 +206,8 @@ how hard a lane plays, both when you hit its pad and when the sequencer plays it
 
 - Several drums on the same step become one trig with several notes (up to 8, so all
   pads fit on one step).
-- When a step plays several drums, it plays them at the loudest of their velocities.
+- When a step plays several drums, each plays at its own velocity (since 0.12; before, the
+  loudest of them).
 - Recording always snaps to the nearest step. The Digitone's own quantize setting for
   live recording doesn't apply to the pads.
 - Recorded steps are normal MIDI trigs: they copy, clear and save like any trig.
@@ -254,10 +258,11 @@ Digitone job (in GRID RECORDING it places a lock trig).
 - The pad itself still plays (and records) when you hit it.
 - Mutes are saved with the project.
 
-## Ratchets and note repeat
+## Ratchets, note repeat and velocity variation
 
-Since 0.11, on a Drum Mode track the **TRIG** page has two boxes of Drum Mode's own: **ROLL**
-(knob **E**) and **RPT** (knob **G**).
+On a Drum Mode track the **TRIG** page has three boxes of Drum Mode's own: **ROLL** (knob **E**,
+0.11), **RPT** (knob **G**, 0.11) and **VAR** (knob **H**, 0.12). They stay in sight while FUNC is
+held.
 
 ![The TRIG page with ROLL and RPT](ui/trig-roll.png)
 
@@ -278,13 +283,40 @@ speed and swing.
 
 ### Note repeat (RPT)
 
-Turn **G** on the TRIG page to set the repeat rate: **-** (off), **16**, **32** or **64**. While the
-sequencer plays, a held pad then plays again on every 16th, 32nd or 64th note, in time with the
-steps, until you let go. Stopped, a pad plays once as usual.
+Turn **G** on the TRIG page to set the repeat rate: **-** (off), **4**, **4T**, **8**, **8T**, **16**,
+**16T** or **32** (T: triplets; since 0.11.2). While the sequencer plays, a held pad plays at once and
+then again at that rate, counted from the step you pressed it on, until you let go: at **4**, pressed
+on step 3, it repeats on 7, 11 and 15 (since 0.12.1). The rate follows the track's speed; swing doesn't
+move the repeats. Stopped, a pad plays once as usual.
 
-Hold a pad with repeat on during **LIVE RECORDING** and every step you hold through is recorded:
-at **16** one hit per step, at **32** a hit with roll 2, at **64** with roll 4. So the pattern plays
-back what you heard. The rate is per MIDI track and stays until the Digitone is switched off.
+Hold a pad with repeat on during **LIVE RECORDING** and each repeat is recorded on its nearest
+step: at **32** as a hit with roll 2. Triplets are rounded to the steps (micro timing is per step,
+shared by all its drums). The rate is per MIDI track and stays until the Digitone is switched off.
+
+### Velocity variation (VAR)
+
+VAR makes a drum play a little differently each time, like a drummer: each hit comes out softer
+than its velocity by a random amount, up to the VAR setting. Since 0.12.
+
+![The TRIG page with VAR on the hat](ui/trig-var.png)
+
+1. Select the drum with its pad (the hat is a good start).
+2. On the **TRIG** page turn **H**: **0** to **126** in steps of 2 (since 0.12.1). Hold **FUNC** while
+   turning to jump by 16. At 0 (a dash) the drum plays exactly at its velocity.
+3. **Push H** for **beat-aware** (the box's label says **BEAT**): on the beats (steps 1, 5, 9 and 13)
+   the drum varies by only a quarter of VAR, between them by all of it. Push again for every step
+   alike.
+4. On the **Drum Velocity** page, **push the drum's knob** to switch between **softer only** (the
+   cell shows `-40`) and **softer or louder** (`+-40`).
+
+![The Drum Velocity page: the hat with VAR 40, softer or louder](ui/drum-velocity-var.png)
+
+- VAR is per drum, decided as each note goes out: steps, rolls and repeats vary, the pattern
+  itself doesn't change. A pad played by hand plays exactly at its velocity.
+- VAR is part of the kit, with the drum's note and velocity: saved with the pattern and the
+  project, and back after a power cycle.
+- Velocities stay within 1–127: with softer or louder, give the drum room upwards (a velocity
+  around 80) to hear it.
 
 ## What the screen and LEDs show
 
@@ -337,8 +369,9 @@ More detail, with every screen: [Drum Mode UI additions](ui/README.md).
   (below). *This is being tried out.*
 - **Copy and paste a pattern** with FUNC + RECORD and FUNC + STOP, and its Drum Mode
   settings come along.
-- **Up to 8 different kits per project** (10 before 0.11). A kit is a set of 8 notes and 8
-  velocities; patterns and tracks with the same notes and velocities share one. With all 8 in use, a
+- **Up to 8 different kits per project** (10 before 0.11; 5 in the firmware with DigiArp). A kit is
+  a set of 8 notes, 8 velocities and 8 VAR settings (since 0.12); patterns and tracks with the same
+  ones share one. With all 8 in use, a
   new note or velocity isn't kept and the corner says `KIT MEM FULL`: set another pattern
   back to an existing kit to free one.
 - **Saving and reloading a pattern** (FUNC + YES / FUNC + NO, or SAVE TO PROJ / RELOAD FROM PROJ
@@ -347,6 +380,10 @@ More detail, with every screen: [Drum Mode UI additions](ui/README.md).
   tracks; with more, the oldest is let go (`PINS FULL`) and its kit may change again.
 - **Saved in the patterns:** the steps themselves as normal MIDI trigs, and each pattern's
   Drum Mode settings. **Saved with the project:** the kits.
+- **Switching off** (0.11.1): like the stock's own edits, Drum Mode's settings and kits are back
+  when you switch the Digitone on again, saved or not. A change in the last second before
+  switching off may be lost.
+- **Projects from 0.10 and 0.11** open with their kits; VAR starts at 0.
 - **A project made without Drum Mode, or with Drum Mode before 0.10,** opens with Drum Mode
   off and the GM notes.
 - **Back on the stock OS**, your projects still load, and the patterns play their steps as
@@ -364,7 +401,7 @@ keeps playing them as ordinary MIDI trigs. Tested in the emulator:
 - **Mutes stop applying:** a muted drum plays again. The mutes are kept, and work again when
   you turn Drum Mode back on.
 - **Velocities change** to the trig's own velocity (VEL on the TRIG page, 100 by default).
-  With Drum Mode on, each step plays at the loudest velocity among its drums.
+  With Drum Mode on, each drum plays at its own velocity, with its VAR.
 - **The trig keys** are normal trig keys again.
 - **From the first step:** a change made while stopped (Drum Mode off or on, a mute, a note
   or a velocity) already applies to step 1 of the next run.
@@ -388,7 +425,9 @@ On a Drum Mode track:
 | Set the pattern length | as usual: **FUNC** + **PAGE**, then **PAGE** (total) or a trig key (steps) |
 | Use Drum Mode on another pattern | go there and turn it on (a new pattern starts with it off) |
 | A ratchet on a step | GRID RECORDING, select the drum, hold the step + turn **E** (TRIG page): x2-x4 |
-| Note repeat | knob **G** on the TRIG page (16 / 32 / 64), then hold a pad while playing |
+| Note repeat | knob **G** on the TRIG page (4 / 4T / 8 / 8T / 16 / 16T / 32), then hold a pad while playing |
+| Velocity variation of a drum | select its pad, knob **H** on the TRIG page (**FUNC** + H: jumps of 16); push **H**: beat-aware |
+| VAR softer only / softer or louder | Drum Velocity page: push the drum's knob |
 | Copy a pattern with its Drum Mode settings | **FUNC** + **RECORD**, go to the other pattern, **FUNC** + **STOP** |
 
 ## Troubleshooting
@@ -451,8 +490,8 @@ Please report it, ideally with a photo of the screen, at the repository's
   Drum Mode.
 - **Locks on drum steps apply to the whole step**, all drums on it. A **NOTE** lock changes the
   step's notes, so it can turn a drum into another one. A **velocity** lock is kept, but on
-  playback Drum Mode plays the step at its drums' velocity setting (the loudest one), so the
-  lock has no effect.
+  playback Drum Mode plays each drum at its own velocity (with its VAR), so the lock has no
+  effect.
 - **Modes that work differently on a Drum Mode track:**
   - **MUTE mode** (FUNC + BANK): the pads still play; on the stock the trig keys play nothing
     there. Still to decide.

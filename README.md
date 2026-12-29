@@ -269,8 +269,10 @@ for t in tests/test_*.py; do
 done
 ```
 
-Each test set takes a few minutes; screenshots land in its work folder. All 13 sets
-(238 checks) pass on 0.11.0.
+Each test set takes a few minutes; screenshots land in its work folder. All sets passed on
+0.11.0 (238 checks then). On 0.12.2 these were run and pass: test_var (12), test_roll (32),
+test_pattern_settings (19), test_reboot (10, with POWER_OFF_IMAGE=1), test_kits_upgrade (5, with
+0.11.2's firmware as the old one); the others last ran on 0.11.0.
 
 ## Layout
 
@@ -291,16 +293,19 @@ Each test set takes a few minutes; screenshots land in its work folder. All 13 s
 | `tests/test_other_pattern.py` | Recording and the DRUM pages on a pattern far from A01 (H02) (7 checks) |
 | `tests/test_lane_select.py` | A pad selects its lane, its key lit; not in live recording (15 checks) |
 | `tests/test_reload.py` | A pattern reload brings back the saved kit; a refused reload changes nothing (7 checks) |
-| `tests/test_roll.py` | Ratchets and note repeat: knob E on a held step, four even hits from the first bar, repeats on the grid that stop on release, recorded and played back (9 checks) |
+| `tests/test_roll.py` | Ratchets and note repeat: knob E on a held step, four even hits from the first bar; every RPT rate's spacing, with swing 80 too, counted from the press, stopping on release; recorded and played back (32 checks) |
+| `tests/test_var.py` | VAR: each drum's own velocity on shared steps, VAR's range, beat-aware, softer or louder, FUNC jumps, repeats varied, kept in the kit; velocities read off the DIN wire (12 checks) |
+| `tests/test_reboot.py` | A power cycle: Drum Mode, the notes and mutes come back (POWER_OFF_IMAGE=1 writes the image as the OS does at power-off, then cold boots) (10 checks) |
+| `tests/test_kits_upgrade.py` | A project saved by an older Drum Mode opens with its kits: `test_kits_upgrade.py OLD.syx NEW.syx` (5 checks) |
 | `tests/test_run_light.py` | The running light on keys 1–16: 16, short and longer lengths, on time, red and steady over the pads (12 checks) |
 | `tests/test_stock_keys.py` | Pattern/bank select, chains, held grid steps, FUNC + trig in recording, PTN/BANK LEDs, SCALE menu (33 checks) |
-| `tests/test_pattern_settings.py` | Settings per pattern: a new pattern starts off, paste, save/load, the 10-kit limit (19 checks) |
-| `debug/` | The debug builds used on the unit (patches and a build script; see the debugging log) |
+| `tests/test_pattern_settings.py` | Settings per pattern: a new pattern starts off, paste, save/load, the 8-kit limit (19 checks) |
+| `debug/` | The debug builds used on the unit in November (patches and a build script; see the debugging log). The patches are against 0.10.x and don't apply to today's source: check out 867334d to build them |
 | `docs/MANUAL.md` | The user manual |
 | `docs/design.md` | Design, build plan and findings |
 | `docs/debugging.md` | The log of debugging on the unit |
 | `docs/ui/` | The screen UI explained, with screenshots |
-| `modwerk/` | The Modwerk port in preparation: what its base offers against what Drum Mode uses, the plan, the base's emulator test |
+| `modwerk/` | The Modwerk port in preparation (of 0.11.0): what its base offers against what Drum Mode uses, the plan, the base's emulator test |
 | `docs/banner/` | The README banner (water.py) and the manual banner (manual.py), with the scripts that draw them |
 
 Until 2026-11-23 all of this lived in a `drum-mode/` folder inside the repo, with a short README

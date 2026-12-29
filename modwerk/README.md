@@ -12,6 +12,13 @@ Mode 0.11.0 builds from the same source as a Modwerk module ([`module/`](module/
 emulator suite (238 of 238 checks). Not tested on the unit yet, and the patches still need Modwerk's
 maintainers to accept them.
 
+**Since then (2026-12-29):** this port is of Drum Mode 0.11.0. Drum Mode 0.11.1-0.12.2 needs one more
+thing the base doesn't offer and no patch here adds yet: **`ev_seq_midi`** (the sequencer's MIDI out
+before it's queued), with which each drum plays at its own velocity and VAR varies it (0.12). The kits
+also grew to 24 bytes (0.12), and 0.11.1's power-cycle fix calls the stock's rows save and writes the
+project data gap itself, as core does (OS 1.44 addresses, see [docs/design.md](../docs/design.md)).
+Modwerk's Digitone base was merged on 2026-12-08 (beta); patches 01-05 applied cleanly to it then.
+
 ## What the base offers, against what Drum Mode uses
 
 Interface 2.2 (base 3.0) has 12 events, 5 tables and 4 exports. Drum Mode 0.11 uses:

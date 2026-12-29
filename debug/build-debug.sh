@@ -5,6 +5,7 @@
 #
 # Debug 1 shows as DRMD on the boot screen, debug 2 as DRD2, debug 3 as DRD3. What each shows: ../docs/debugging.md.
 # Like the normal build, the result is for your own unit only: never share it.
+# The patches are against Drum Mode 0.10.x (November 2026) and don't apply to later source: check out 867334d first.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"

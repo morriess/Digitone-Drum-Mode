@@ -294,7 +294,7 @@ The rules the UI follows, which any future change should keep:
 - **The LED colours** (dark, red, dim red, white, dim white) come from the panel's colour
   table as the emulator sees it; on the unit (2026-11-24) they look as described here.
 
-Nice to have, after hardware testing (see the [README](../../README.md#plans)):
+Nice to have, after hardware testing (see the [roadmap](../../ROADMAP.md)):
 
 - an overview of all 8 lanes × 16 steps on the screen, for example only while TRIG is
   held;
